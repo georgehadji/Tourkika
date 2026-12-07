@@ -858,3 +858,47 @@ add_action( 'template_redirect', function () {
 	echo 'google.com, ' . esc_html( substr( tn_ads_client(), 3 ) ) . ", DIRECT, f08c47fec0942fa0\n";
 	exit;
 }, 0 );
+
+/* ------------------------------------------------------------------ */
+/* Search engines: date archives out of the index, Google News sitemap. */
+/* ------------------------------------------------------------------ */
+
+// Date archives (/2025/, /2025/06/) repeat the same articles as the categories: crawl them, do not index them.
+add_filter( 'wp_robots', function ( $robots ) {
+	if ( is_date() ) {
+		$robots['noindex'] = true;
+		$robots['follow']  = true;
+	}
+	return $robots;
+} );
+
+// Google News sitemap at /news.xml: articles of the last two days, the only ones Google News reads.
+// Not under a "sitemap" name, which the Google XML Sitemaps plugin claims for itself.
+add_action( 'template_redirect', function () {
+	if ( strtok( $_SERVER['REQUEST_URI'] ?? '', '?' ) !== wp_parse_url( home_url( '/news.xml' ), PHP_URL_PATH ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		return;
+	}
+	$posts = get_posts( array(
+		'posts_per_page'         => 1000,
+		'date_query'             => array( array( 'after' => '2 days ago' ) ),
+		'no_found_rows'          => true,
+		'update_post_meta_cache' => false,
+		'update_post_term_cache' => false,
+	) );
+	status_header( 200 );
+	header( 'Content-Type: application/xml; charset=utf-8' );
+	echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+	echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' . "\n";
+	$name = esc_xml( get_bloginfo( 'name' ) );
+	foreach ( $posts as $post ) {
+		printf(
+			'<url><loc>%s</loc><news:news><news:publication><news:name>%s</news:name><news:language>el</news:language></news:publication><news:publication_date>%s</news:publication_date><news:title>%s</news:title></news:news></url>' . "\n",
+			esc_xml( get_permalink( $post ) ),
+			$name, // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above
+			esc_xml( get_post_time( DATE_W3C, true, $post ) ),
+			esc_xml( html_entity_decode( wp_strip_all_tags( get_the_title( $post ) ), ENT_QUOTES, 'UTF-8' ) )
+		);
+	}
+	echo '</urlset>';
+	exit;
+}, 0 );
