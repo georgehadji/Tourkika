@@ -169,8 +169,6 @@ function tn_primary_cat( $post_id = null ) {
 	return null;
 }
 
-}
-
 /** Greek date from a DateTimeInterface, whatever the Site Language: "Δευτέρα, 7 Δεκεμβρίου 2026", "7 Δεκεμβρίου 2026, 14:32", "7 Δεκ". */
 function tn_greek_date( $dt, $mode = 'date' ) {
 	$months = array( 1 => 'Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου', 'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου' );
