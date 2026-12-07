@@ -55,6 +55,22 @@
 		t.textContent = m < 1 ? 'μόλις τώρα' : m < 60 ? 'πριν από ' + m + (m === 1 ? ' λεπτό' : ' λεπτά')
 			: 'πριν από ' + Math.floor(m / 60) + (m < 120 ? ' ώρα' : ' ώρες');
 	});
+	var root = document.documentElement, theme = document.querySelector('.tn-theme');
+	if (theme) {
+		var sync = function () { theme.setAttribute('aria-pressed', root.dataset.theme === 'dark' ? 'true' : 'false'); };
+		theme.hidden = false;
+		sync();
+		theme.addEventListener('click', function () {
+			root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+			try { localStorage.setItem('tn-theme', root.dataset.theme); } catch (e) {}
+			sync();
+		});
+		// No saved choice yet: keep following the device setting.
+		matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+			var saved; try { saved = localStorage.getItem('tn-theme'); } catch (err) {}
+			if (!saved) { root.dataset.theme = e.matches ? 'dark' : 'light'; sync(); }
+		});
+	}
 	var share = document.querySelector('.tn-share-native');
 	if (share && navigator.share) {
 		share.hidden = false;

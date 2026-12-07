@@ -3,6 +3,13 @@
 <head>
 <meta charset="<?php bloginfo( 'charset' ); ?>">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script nowprocket data-no-optimize="1">
+// Light or dark before first paint: the reader's saved choice, else the device setting. Not delayed by AccelerateWP.
+(function () {
+	var t; try { t = localStorage.getItem('tn-theme'); } catch (e) {}
+	document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+})();
+</script>
 <?php wp_head(); ?>
 </head>
 <body <?php body_class(); ?>>
@@ -13,7 +20,10 @@
 	<div class="tn-topbar">
 		<div class="tn-wrap">
 			<span class="tn-date"><?php echo esc_html( tn_greek_date( current_datetime(), 'weekday' ) ); ?></span>
-			<a href="<?php echo esc_url( get_category_link( 366 ) ); ?>">Όλη η επικαιρότητα</a>
+			<span class="tn-topbar-end">
+				<a href="<?php echo esc_url( get_category_link( 366 ) ); ?>">Όλη η επικαιρότητα</a>
+				<button class="tn-theme" type="button" aria-pressed="false" hidden>Σκούρο θέμα</button>
+			</span>
 		</div>
 	</div>
 

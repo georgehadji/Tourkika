@@ -2,7 +2,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.4.0
+Version:     1.4.1
 Text Domain: tourkikanea
 */
 
@@ -40,27 +40,26 @@ Text Domain: tourkikanea
 	--footer-text: #c9ccd1;
 	--footer-muted: #8b9099;
 	--footer-line: #2c3139;
-	color-scheme: light dark;
+	color-scheme: light;
 	accent-color: var(--accent); /* checkboxes and radios in the theme red */
 }
-/* Dark mode follows the device setting. */
-@media (prefers-color-scheme: dark) {
-	:root {
-		--ink: #e6e4e0;
-		--ink-2: #c4c7cc;
-		--muted: #9aa0a8;
-		--line: #2b3038;
-		--paper: #15171b;
-		--paper-2: #1f2228;
-		--accent: #f0646b;
-		--on-ink: #15171b;
-		--source: #8fbccb;
-		--footer-bg: #0e1013;
-		--footer-line: #262a31;
-	}
-	/* pasted article text often carries inline black text or white highlights */
-	.tn-content [style*="color"] { color: inherit !important; background-color: transparent !important; }
+/* Dark mode: header.php sets data-theme from the reader's choice or the device setting. */
+:root[data-theme="dark"] {
+	color-scheme: dark;
+	--ink: #e6e4e0;
+	--ink-2: #c4c7cc;
+	--muted: #9aa0a8;
+	--line: #2b3038;
+	--paper: #15171b;
+	--paper-2: #1f2228;
+	--accent: #f0646b;
+	--on-ink: #15171b;
+	--source: #8fbccb;
+	--footer-bg: #0e1013;
+	--footer-line: #262a31;
 }
+/* pasted article text often carries inline black text or white highlights */
+[data-theme="dark"] .tn-content [style*="color"] { color: inherit !important; background-color: transparent !important; }
 
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -99,6 +98,10 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-topbar .tn-wrap { display: flex; justify-content: space-between; align-items: center; min-height: 36px; gap: 12px; }
 .tn-topbar .tn-date { display: none; }
 .tn-topbar a { padding: 8px 0; }
+.tn-topbar-end { display: flex; align-items: center; gap: 16px; margin-left: auto; }
+.tn-theme { min-height: 36px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.tn-theme[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+.tn-theme:hover { color: var(--accent); }
 .tn-masthead { padding: 16px 0 12px; text-align: center; }
 .tn-logo { font-family: var(--serif); font-size: clamp(26px, 7vw, 48px); font-weight: 700; letter-spacing: -.02em; line-height: 1; overflow-wrap: anywhere; }
 .tn-logo span { color: var(--accent); }
