@@ -17,11 +17,13 @@ $tn_top = tn_query( array( 'posts_per_page' => 7 ) );
 			if ( 0 === $tn_i ) :
 				?>
 				<article class="tn-lead-main">
-					<?php tn_thumb( null, 'large', true, true ); ?>
-					<?php tn_kicker(); ?>
 					<h2><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2>
-					<p class="tn-excerpt"><?php echo esc_html( tn_excerpt( 40 ) ); ?></p>
 					<?php tn_meta( 'time' ); ?>
+					<?php tn_thumb( null, 'large', true, true ); ?>
+					<?php $tn_ex = tn_excerpt( 40 ); ?>
+					<?php if ( $tn_ex ) : ?>
+						<p class="tn-excerpt"><?php echo esc_html( $tn_ex ); ?></p>
+					<?php endif; ?>
 				</article>
 				<section class="tn-lead-side" aria-labelledby="tn-wire-title">
 					<h2 class="tn-section-title" id="tn-wire-title">Στον τουρκικό Τύπο</h2>
@@ -84,10 +86,10 @@ $tn_top = tn_query( array( 'posts_per_page' => 7 ) );
 					$tn_q->the_post();
 					$tn_seen[] = get_the_ID();
 					if ( 0 === $tn_j ) {
-						tn_card( array( 'excerpt' => 22 ) );
+						tn_card( array( 'excerpt' => 22, 'cat' => false ) );
 						echo '<ul class="tn-list" style="margin-top:18px">';
 					} else {
-						tn_list_item();
+						tn_list_item( false );
 					}
 					$tn_j++;
 				endwhile;

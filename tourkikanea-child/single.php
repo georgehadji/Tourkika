@@ -12,7 +12,6 @@ get_header();
 			?>
 			<article id="post-<?php the_ID(); ?>" <?php post_class( 'tn-article' ); ?>>
 				<header class="tn-article-head">
-					<?php tn_kicker(); ?>
 					<h1><?php the_title(); ?></h1>
 					<?php $tn_orig = get_post_meta( get_the_ID(), 'tn_original_title', true ); ?>
 					<?php if ( $tn_orig ) : ?>

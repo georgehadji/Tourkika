@@ -169,11 +169,6 @@ function tn_primary_cat( $post_id = null ) {
 	return null;
 }
 
-function tn_kicker( $post_id = null ) {
-	$c = tn_primary_cat( $post_id );
-	if ( $c ) {
-		printf( '<a class="tn-kicker" href="%s">%s</a>', esc_url( get_category_link( $c ) ), esc_html( $c->name ) );
-	}
 }
 
 /** Greek date from a DateTimeInterface, whatever the Site Language: "Δευτέρα, 7 Δεκεμβρίου 2026", "7 Δεκεμβρίου 2026, 14:32", "7 Δεκ". */
@@ -219,9 +214,16 @@ function tn_source( $post_id = null ) {
 	return null;
 }
 
-/** Meta line under a headline: "Γενί Σαφάκ, 7 Δεκεμβρίου 2026". */
-function tn_meta( $mode = 'date', $tag = 'div' ) {
+/**
+ * Meta line under a headline: "Διεθνή νέα, Γενί Σαφάκ, 7 Δεκεμβρίου 2026".
+ * The category is left out where the page or section already names it ($cat false, or its own archive).
+ */
+function tn_meta( $mode = 'date', $tag = 'div', $cat = true ) {
 	echo '<' . $tag . ' class="tn-meta">'; // phpcs:ignore WordPress.Security.EscapeOutput -- fixed tag names.
+	$c = $cat ? tn_primary_cat() : null;
+	if ( $c && ! is_category( $c->term_id ) ) {
+		printf( '<a class="tn-cat" href="%s">%s</a>, ', esc_url( get_category_link( $c ) ), esc_html( $c->name ) );
+	}
 	$src = tn_source();
 	if ( $src ) {
 		echo $src['url']
@@ -291,29 +293,28 @@ function tn_excerpt( $words = 26, $post_id = null ) {
 
 /** Card used in grids and section leads. */
 function tn_card( $args = array() ) {
-	$args = wp_parse_args( $args, array( 'heading' => 'h3', 'excerpt' => 0, 'thumb' => true, 'size' => 'medium_large' ) );
+	$args = wp_parse_args( $args, array( 'heading' => 'h3', 'excerpt' => 0, 'thumb' => true, 'size' => 'medium_large', 'cat' => true ) );
 	$h    = in_array( $args['heading'], array( 'h2', 'h3' ), true ) ? $args['heading'] : 'h3';
 	echo '<article class="tn-card">';
 	if ( $args['thumb'] ) {
 		tn_thumb( null, $args['size'] );
 	}
-	tn_kicker();
 	printf( '<%1$s><a href="%2$s">%3$s</a></%1$s>', $h, esc_url( get_permalink() ), esc_html( get_the_title() ) );
 	if ( $args['excerpt'] ) {
 		echo '<p class="tn-excerpt">' . esc_html( tn_excerpt( $args['excerpt'] ) ) . '</p>';
 	}
-	tn_meta();
+	tn_meta( 'date', 'div', $args['cat'] );
 	echo '</article>';
 }
 
 /** Headline-only list item. */
-function tn_list_item() {
+function tn_list_item( $cat = true ) {
 	printf(
 		'<li><h3><a href="%s">%s</a></h3>',
 		esc_url( get_permalink() ),
 		esc_html( get_the_title() )
 	);
-	tn_meta();
+	tn_meta( 'date', 'div', $cat );
 	echo '</li>';
 }
 

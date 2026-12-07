@@ -39,7 +39,6 @@ if ( is_search() ) {
 					<article <?php post_class(); ?>>
 						<?php tn_thumb( null, 'medium_large', true, $tn_first ); ?>
 						<div>
-							<?php tn_kicker(); ?>
 							<h2><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2>
 							<p class="tn-excerpt"><?php echo esc_html( tn_excerpt( 30 ) ); ?></p>
 							<?php tn_meta(); ?>
