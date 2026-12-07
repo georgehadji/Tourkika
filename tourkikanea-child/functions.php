@@ -35,6 +35,13 @@ add_filter( 'kses_allowed_protocols', function ( $protocols ) {
 	return $protocols;
 } );
 
+// Pages (Contact, About, Terms...) take no comments or pings: no form, and bots posting straight to wp-comments-post.php are refused.
+add_filter( 'comments_open', 'tn_no_page_comments', 10, 2 );
+add_filter( 'pings_open', 'tn_no_page_comments', 10, 2 );
+function tn_no_page_comments( $open, $post_id ) {
+	return 'page' === get_post_type( $post_id ) ? false : $open;
+}
+
 // Auto-excerpts end in "…" rather than " [&hellip;]" (the parent's filter used to strip that).
 add_filter( 'excerpt_more', function () {
 	return '…';
