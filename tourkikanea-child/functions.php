@@ -494,3 +494,182 @@ function tn_guillemets( $title ) {
 add_filter( 'the_title', function ( $title ) {
 	return is_admin() ? $title : tn_guillemets( $title );
 }, 20 );
+
+/* ------------------------------------------------------------------ */
+/* SEO: description, Open Graph / Twitter, JSON-LD, archive canonical.  */
+/* Stands down when an SEO plugin (Yoast, Rank Math, SEOPress, AIOSEO) */
+/* is active, so tags are never printed twice.                          */
+/* ------------------------------------------------------------------ */
+
+function tn_seo_plugin_active() {
+	return defined( 'WPSEO_VERSION' ) || defined( 'RANK_MATH_VERSION' ) || defined( 'SEOPRESS_VERSION' ) || defined( 'AIOSEO_VERSION' );
+}
+
+/**
+ * Plain text for a description: no URLs (video posts are often a bare .mp4 link),
+ * no leading source line ("Μετάφραση από Γενί Σαφάκ 25/6/2026", "ΜΕΤΑΦΡΑΣΗ", "Κείμενο του ιστολόγιου 3/7/2026"),
+ * cut at a word near 155 characters.
+ */
+function tn_seo_text( $text, $max = 155 ) {
+	$text = html_entity_decode( wp_strip_all_tags( strip_shortcodes( (string) $text ) ), ENT_QUOTES, 'UTF-8' );
+	$text = preg_replace( '#\bhttps?://\S+#u', ' ', $text );
+	$text = preg_replace( '/\s+/u', ' ', $text );
+	$text = preg_replace( '/^\s*(?:Μετάφραση\s+από\s+.{2,40}?\s+\d{1,2}\/\d{1,2}\/\d{2,4}|ΜΕΤΑΦΡΑΣΗ|Κείμενο\s+του\s+ιστολ[οό]γ[ιί]ου\s+\d{1,2}\/\d{1,2}\/\d{2,4})\s*/u', '', $text );
+	$text = trim( $text );
+	if ( mb_strlen( $text ) > $max ) {
+		$cut  = mb_substr( $text, 0, $max );
+		$text = rtrim( preg_replace( '/\s+\S*$/u', '', $cut ), " ,.;:-–" ) . '…';
+	}
+	return $text;
+}
+
+/** Description, image and type for the current view, or null where none is set. */
+function tn_seo_data() {
+	$home_desc = 'Μεταφράσεις από τον τουρκικό Τύπο για την Ελλάδα, την Κύπρο, τη Θράκη και τα ελληνοτουρκικά, κάθε μέρα.';
+	if ( is_front_page() || is_home() ) {
+		return array( 'title' => get_bloginfo( 'name' ), 'desc' => $home_desc, 'url' => home_url( '/' ), 'type' => 'website', 'image' => null );
+	}
+	if ( is_singular() ) {
+		$post  = get_queried_object();
+		$title = html_entity_decode( wp_strip_all_tags( get_the_title( $post ) ), ENT_QUOTES, 'UTF-8' );
+		$desc  = tn_seo_text( has_excerpt( $post ) ? $post->post_excerpt : $post->post_content );
+		$image = null;
+		if ( has_post_thumbnail( $post ) ) {
+			$src = wp_get_attachment_image_src( get_post_thumbnail_id( $post ), 'large' );
+			if ( $src ) {
+				$image = array( 'url' => $src[0], 'width' => $src[1], 'height' => $src[2] );
+			}
+		} elseif ( preg_match( '/<img[^>]+src=["\']([^"\']+)["\']/i', $post->post_content, $m ) ) {
+			$image = array( 'url' => tn_png_fix( $m[1] ) );
+		}
+		return array(
+			'title' => $title,
+			'desc'  => '' !== $desc ? $desc : $title,
+			'url'   => get_permalink( $post ),
+			'type'  => 'post' === $post->post_type ? 'article' : 'website',
+			'image' => $image,
+			'post'  => $post,
+		);
+	}
+	if ( is_category() || is_tag() || is_tax() ) {
+		$term = get_queried_object();
+		$desc = tn_seo_text( term_description( $term ) );
+		$page = max( 1, (int) get_query_var( 'paged' ) );
+		$url  = get_term_link( $term );
+		// Built from the term link, so tracking parameters (?utm_…, ?fbclid) never reach the canonical.
+		// shortcut: assumes pretty permalinks (/page/N/), which the site uses.
+		$url = is_wp_error( $url ) ? home_url( '/' ) : ( $page > 1 ? user_trailingslashit( trailingslashit( $url ) . 'page/' . $page ) : $url );
+		return array(
+			'title' => $term->name,
+			'desc'  => '' !== $desc ? $desc : sprintf( 'Ειδήσεις και μεταφράσεις από τον τουρκικό Τύπο: %s.', $term->name ),
+			'url'   => $url,
+			'type'  => 'website',
+			'image' => null,
+		);
+	}
+	return null;
+}
+
+add_action( 'wp_head', function () {
+	if ( tn_seo_plugin_active() || is_admin() ) {
+		return;
+	}
+	$d = tn_seo_data();
+	if ( ! $d ) {
+		return;
+	}
+	$out = array();
+	$out[] = sprintf( '<meta name="description" content="%s">', esc_attr( $d['desc'] ) );
+	if ( is_category() || is_tag() || is_tax() ) { // core prints a canonical only on single pages
+		$out[] = sprintf( '<link rel="canonical" href="%s">', esc_url( $d['url'] ) );
+	}
+	$og = array(
+		'og:locale'      => 'el_GR',
+		'og:site_name'   => get_bloginfo( 'name' ),
+		'og:type'        => $d['type'],
+		'og:title'       => $d['title'],
+		'og:description' => $d['desc'],
+		'og:url'         => $d['url'],
+	);
+	if ( ! $d['image'] && get_option( 'site_icon' ) ) { // shares without a picture still show the site's icon
+		$icon = wp_get_attachment_image_src( (int) get_option( 'site_icon' ), 'full' );
+		if ( $icon ) {
+			$d['image'] = array( 'url' => $icon[0], 'width' => $icon[1], 'height' => $icon[2], 'fallback' => true );
+		}
+	}
+	if ( $d['image'] ) {
+		$og['og:image'] = $d['image']['url'];
+		if ( isset( $d['image']['width'] ) ) {
+			$og['og:image:width']  = $d['image']['width'];
+			$og['og:image:height'] = $d['image']['height'];
+		}
+	}
+	if ( isset( $d['post'] ) && 'article' === $d['type'] ) {
+		$og['article:published_time'] = get_post_time( 'c', true, $d['post'] );
+		$og['article:modified_time']  = get_post_modified_time( 'c', true, $d['post'] );
+		$cat = tn_primary_cat( $d['post']->ID );
+		if ( $cat ) {
+			$og['article:section'] = $cat->name;
+		}
+	}
+	foreach ( $og as $prop => $val ) {
+		$out[] = sprintf( '<meta property="%s" content="%s">', esc_attr( $prop ), esc_attr( $val ) );
+	}
+	$out[] = sprintf( '<meta name="twitter:card" content="%s">', $d['image'] && empty( $d['image']['fallback'] ) ? 'summary_large_image' : 'summary' );
+
+	// JSON-LD: the publisher on every view, the article on posts (Top Stories / Discover eligibility).
+	$logo_id   = (int) get_theme_mod( 'custom_logo' ) ?: (int) get_option( 'site_icon' );
+	$logo      = $logo_id ? wp_get_attachment_image_src( $logo_id, 'full' ) : false;
+	$publisher = array( '@type' => 'NewsMediaOrganization', '@id' => home_url( '/#publisher' ), 'name' => get_bloginfo( 'name' ), 'url' => home_url( '/' ) );
+	if ( $logo ) {
+		$publisher['logo'] = array( '@type' => 'ImageObject', 'url' => $logo[0], 'width' => $logo[1], 'height' => $logo[2] );
+	}
+	$graph = array( $publisher );
+	if ( is_front_page() ) {
+		$graph[] = array( '@type' => 'WebSite', '@id' => home_url( '/#website' ), 'url' => home_url( '/' ), 'name' => get_bloginfo( 'name' ), 'inLanguage' => 'el', 'publisher' => array( '@id' => home_url( '/#publisher' ) ) );
+	}
+	if ( isset( $d['post'] ) && 'article' === $d['type'] ) {
+		$post    = $d['post'];
+		$article = array(
+			'@type'            => 'NewsArticle',
+			'headline'         => mb_substr( $d['title'], 0, 110 ),
+			'description'      => $d['desc'],
+			'datePublished'    => get_post_time( 'c', true, $post ),
+			'dateModified'     => get_post_modified_time( 'c', true, $post ),
+			'mainEntityOfPage' => $d['url'],
+			'inLanguage'       => 'el',
+			'author'           => array( '@type' => 'Organization', 'name' => get_bloginfo( 'name' ), 'url' => home_url( '/' ) ),
+			'publisher'        => array( '@id' => home_url( '/#publisher' ) ),
+		);
+		if ( $d['image'] && empty( $d['image']['fallback'] ) ) {
+			$article['image'] = array( $d['image']['url'] );
+		}
+		$cat = tn_primary_cat( $post->ID );
+		if ( $cat ) {
+			$article['articleSection'] = $cat->name;
+		}
+		$src = tn_source( $post->ID );
+		if ( $src ) {
+			$article['isBasedOn'] = array( '@type' => 'CreativeWork', 'publisher' => array( '@type' => 'Organization', 'name' => $src['name'] ) );
+		}
+		$graph[] = $article;
+	}
+	$out[] = '<script type="application/ld+json">' . wp_json_encode( array( '@context' => 'https://schema.org', '@graph' => $graph ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . '</script>';
+	echo implode( "\n", $out ) . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput -- each part escaped above.
+}, 5 );
+
+// Homepage <title>: "TOURKIKANEA.GR – Ο τουρκικός Τύπος στα ελληνικά" (46 characters) instead of the 104-character tagline.
+add_filter( 'document_title_parts', function ( $parts ) {
+	if ( tn_seo_plugin_active() ) {
+		return $parts;
+	}
+	if ( isset( $parts['page'] ) ) { // "Σελίδα 2", not "Page 2", whatever the Site Language
+		$parts['page'] = 'Σελίδα ' . max( (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) );
+	}
+	if ( is_front_page() ) {
+		$parts['tagline'] = 'Ο τουρκικός Τύπος στα ελληνικά';
+	} elseif ( is_singular() && isset( $parts['title'] ) ) {
+		$parts['title'] = tn_guillemets( $parts['title'] ); // same «» as the headline on the page
+	}
+	return $parts;
+} );

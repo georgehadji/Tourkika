@@ -30,7 +30,11 @@ get_header();
 
 				<?php if ( has_post_thumbnail() && ! tn_content_has_lead_media() ) : ?>
 					<figure class="tn-featured">
-						<?php the_post_thumbnail( 'large', array( 'loading' => 'eager', 'fetchpriority' => 'high' ) ); ?>
+						<?php
+						// Search engines read the featured image's alt: the media file's own, else the headline.
+						$tn_alt = get_post_meta( get_post_thumbnail_id(), '_wp_attachment_image_alt', true );
+						the_post_thumbnail( 'large', array( 'loading' => 'eager', 'fetchpriority' => 'high', 'alt' => $tn_alt ? $tn_alt : wp_strip_all_tags( get_the_title() ) ) );
+						?>
 						<?php if ( get_the_post_thumbnail_caption() ) : ?>
 							<figcaption><?php the_post_thumbnail_caption(); ?></figcaption>
 						<?php endif; ?>

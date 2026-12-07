@@ -7,6 +7,8 @@ function is_admin() { return false; }
 function get_the_ID() { return 1; }
 function get_the_terms() { return false; }
 function get_post_field() { return $GLOBALS['content']; }
+function wp_strip_all_tags( $s ) { return trim( strip_tags( $s ) ); }
+function strip_shortcodes( $s ) { return preg_replace( '/\[[^\]]+\]/', '', $s ); }
 function wp_html_excerpt( $s, $n ) { return mb_substr( strip_tags( $s ), 0, $n ); }
 require dirname( __DIR__ ) . '/tourkikanea-child/functions.php';
 $fails = 0;
@@ -30,6 +32,12 @@ $GLOBALS['content'] = 'https://tourkikanea.gr/wp-content/uploads/2024/11/x.mp4';
 ok( 'video', tn_has_video() );
 $GLOBALS['content'] = '<p>κείμενο</p>';
 ok( 'not video', ! tn_has_video() );
+ok( 'seo: source line dropped', 'O Αντιναύαρχος Ακτούρκ έκανε δηλώσεις' === tn_seo_text( '<p>Μετάφραση από Γενί Σαφάκ 25/6/2026</p><p>O Αντιναύαρχος Ακτούρκ έκανε δηλώσεις</p>' ) );
+ok( 'seo: blog line dropped', 'Δείτε τι ανάρτησε' === tn_seo_text( 'Κείμενο του ιστολόγιου 3/7/2026 Δείτε τι ανάρτησε' ) );
+ok( 'seo: bare video url empty', '' === tn_seo_text( 'https://tourkikanea.gr/wp-content/uploads/2024/11/x.mp4' ) );
+ok( 'seo: entities decoded', '«Να» στήσουμε…' === tn_seo_text( '&laquo;Να&raquo; στήσουμε&#8230;' ) );
+$long = tn_seo_text( str_repeat( 'λέξη ', 60 ) );
+ok( 'seo: cut at a word under 157 chars', mb_strlen( $long ) <= 156 && '…' === mb_substr( $long, -1 ) && false === strpos( $long, 'λέξ…' ) );
 echo $fails ? "
 $fails FAILED
 " : "
