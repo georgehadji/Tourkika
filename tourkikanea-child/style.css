@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.7.0
+Version:     1.7.1
 Text Domain: tourkikanea
 */
 
@@ -290,6 +290,9 @@ a.tn-source:hover { color: var(--accent); }
 .tn-footer-cats li { margin-bottom: 4px; break-inside: avoid; }
 .tn-footer-cats a { display: inline-block; padding: 4px 0; }
 .tn-footer-bottom { padding: 16px 0 24px; font-size: 13px; color: var(--footer-muted); }
+.tn-footer-legal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 20px; }
+.tn-footer-legal nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.tn-footer-legal a { display: inline-block; padding: 12px 0; text-decoration: underline; text-underline-offset: 2px; } /* ~44px tap height */
 
 /* ---------- Rendering ---------- */
 /* Off-screen blocks are laid out only when they scroll near; "auto" remembers their real height after that. */

@@ -32,7 +32,23 @@
 		</nav>
 	</div>
 	<div class="tn-footer-bottom">
-		<div class="tn-wrap">© <?php echo esc_html( wp_date( 'Y' ) ); ?> <?php bloginfo( 'name' ); ?></div>
+		<div class="tn-wrap tn-footer-legal">
+			<span>© <?php echo esc_html( wp_date( 'Y' ) ); ?> <?php bloginfo( 'name' ); ?></span>
+			<?php
+			// Privacy page: the one chosen in Settings → Privacy. Terms: the Greek "oroi-xrisis" page.
+			$tn_legal = array_filter( array(
+				'Πολιτική απορρήτου' => get_privacy_policy_url(),
+				'Όροι χρήσης'        => ( $tn_terms = get_page_by_path( 'oroi-xrisis' ) ) ? get_permalink( $tn_terms ) : '',
+			) );
+			if ( $tn_legal ) :
+				?>
+				<nav aria-label="Νομικά">
+					<?php foreach ( $tn_legal as $tn_label => $tn_url ) : ?>
+						<a href="<?php echo esc_url( $tn_url ); ?>"><?php echo esc_html( $tn_label ); ?></a>
+					<?php endforeach; ?>
+				</nav>
+			<?php endif; ?>
+		</div>
 	</div>
 </footer>
 
