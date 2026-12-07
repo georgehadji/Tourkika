@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.10.0
+Version:     1.11.0
 Text Domain: tourkikanea
 */
 
@@ -334,8 +334,8 @@ a.tn-source:hover { color: var(--accent); }
 }
 .tn-menu-toggle[aria-expanded="true"]::after { rotate: 225deg; translate: 0 2px; }
 @media (prefers-reduced-motion: no-preference) {
-	.tn-header { --tn-ease: cubic-bezier(.16, 1, .3, 1); }
-	.tn-header :is(a, button) { transition: color .15s ease-out; }
+	:root { --tn-ease: cubic-bezier(.16, 1, .3, 1); }
+	:is(a, button) { transition: color .15s ease-out, background-color .15s ease-out; }
 	.tn-menu-toggle::after { transition: rotate .25s var(--tn-ease), translate .25s var(--tn-ease); }
 	.tn-menu a::after { transition: scale .25s var(--tn-ease); }
 	@media (max-width: 1024.98px) {
@@ -349,6 +349,33 @@ a.tn-source:hover { color: var(--accent); }
 @supports (animation-timeline: scroll()) {
 	.tn-nav { animation: tn-stuck linear both; animation-timeline: scroll(); animation-range: 0 160px; }
 	@keyframes tn-stuck { to { box-shadow: 0 8px 16px -12px rgb(0 0 0 / .45); } }
+}
+
+/* ---------- Cards, sharing and the article page ---------- */
+/* pointing at a story's image lights its headline too, so the whole card reads as one link */
+:is(.tn-card, .tn-lead-main, .tn-river article):has(.tn-thumb:hover) :is(h2, h3) a { color: var(--accent); }
+/* share buttons invert on hover; the phone's own share button turns red */
+.tn-share a:hover { background: var(--ink); color: var(--on-ink); }
+.tn-share .tn-share-native:hover { background: var(--accent); color: var(--paper); }
+/* previous/next carry arrows that lean toward where they lead */
+.tn-postnav .prev small::before { content: "←"; margin-right: .3em; }
+.tn-postnav .next small::after { content: "→"; margin-left: .3em; }
+.tn-postnav small::before, .tn-postnav small::after { display: inline-block; }
+@media (prefers-reduced-motion: no-preference) {
+	.tn-postnav small::before, .tn-postnav small::after { transition: translate .25s var(--tn-ease); }
+	.tn-postnav .prev a:hover small::before { translate: -4px 0; }
+	.tn-postnav .next a:hover small::after { translate: 4px 0; }
+}
+/* reading progress: a red line under the sticky bar fills as the article is read (scroll-driven, no script) */
+@supports (animation-timeline: view()) {
+	.single { timeline-scope: --tn-read; }
+	.single .tn-article { view-timeline: --tn-read block; }
+	.single .tn-nav::after {
+		content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 3px;
+		background: var(--accent); transform-origin: left;
+		animation: tn-read linear both; animation-timeline: --tn-read; animation-range: contain 0% contain 100%;
+	}
+	@keyframes tn-read { from { scale: 0 1; } }
 }
 @media (min-width: 481px) {
 	.tn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
