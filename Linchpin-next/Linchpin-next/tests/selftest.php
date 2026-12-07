@@ -32,6 +32,7 @@ function set_transient( $k, $v, $ttl ) { $GLOBALS['transients'][ $k ] = $v; $GLO
 function delete_transient( $k ) { unset( $GLOBALS['transients'][ $k ] ); return true; }
 function is_feed() { return $GLOBALS['is_feed']; }
 function get_bloginfo( $k ) { return 'SITE'; }
+function wp_json_encode( $v ) { return json_encode( $v ); }
 $GLOBALS['is_feed'] = false;
 class WP_Error {
 	public $code;
@@ -216,6 +217,17 @@ check( 'headers: frame, referrer, permissions; no HSTS on http', isset( $h['X-Fr
 check( 'headers: embed pages stay frameable', ! isset( Linchpin\security_headers( true )['X-Frame-Options'] ) );
 $GLOBALS['ssl'] = true;
 check( 'headers: HSTS on https', 'max-age=31536000' === Linchpin\security_headers()['Strict-Transport-Security'] );
+
+/* comment spam */
+$GLOBALS['logged_in'] = false;
+$form = Linchpin\comment_spam_fields( '<p class="form-submit"></p>' );
+check( 'comment form: traps added before submit', false !== strpos( $form, 'name="lp_website"' ) && false !== strpos( $form, 'name="lp_js"' ) && '<p class="form-submit"></p>' === substr( $form, -27 ) );
+check( 'comment: person with JS passes', '' === Linchpin\comment_spam_reason( array( 'lp_website' => '', 'lp_js' => 'lp-human' ) ) );
+check( 'comment: honeypot filled is rejected', 'honeypot' === Linchpin\comment_spam_reason( array( 'lp_website' => 'http://spam', 'lp_js' => 'lp-human' ) ) );
+check( 'comment: no script token is rejected', 'no-js' === Linchpin\comment_spam_reason( array( 'comment' => 'hi' ) ) );
+$GLOBALS['logged_in'] = true;
+check( 'comment: logged-in users are not checked', '' === Linchpin\comment_spam_reason( array() ) );
+$GLOBALS['logged_in'] = false;
 
 echo $fails ? "\n$fails FAILED\n" : "\nALL PASSED\n";
 exit( $fails ? 1 : 0 );

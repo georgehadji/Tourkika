@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Linchpin
- * Description: Small, no-settings hardening for tourkikanea.gr: hides usernames, rate-limits logins, hides the WordPress version, locks MCP REST routes to editors, sends security headers, disables the admin file editor.
- * Version: 0.3.0
+ * Description: Small, no-settings hardening for tourkikanea.gr: hides usernames, rate-limits logins, hides the WordPress version, locks MCP REST routes to editors, sends security headers, blocks automated comment spam, disables the admin file editor.
+ * Version: 0.4.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Linchpin Security
@@ -286,6 +286,54 @@ function send_security_headers( $wp ) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 5. Comment spam (no CAPTCHA, no external service)                   */
+/* ------------------------------------------------------------------ */
+
+/** Value the form script writes once a person interacts with the form. Bots that post without running it send nothing. */
+const COMMENT_JS_TOKEN = 'lp-human';
+
+/**
+ * Adds two traps before the submit button: a field hidden from people that bots fill in,
+ * and an empty field that a script fills in on the first click or keypress in the form.
+ * Static markup, so cached pages stay valid.
+ */
+function comment_spam_fields( $submit_field ) {
+	$traps = '<p class="lp-hp" aria-hidden="true" style="position:absolute;left:-9999px;height:0;overflow:hidden">'
+		. '<label for="lp-website">Μην συμπληρώσετε αυτό το πεδίο</label>'
+		. '<input type="text" id="lp-website" name="lp_website" value="" tabindex="-1" autocomplete="off"></p>'
+		. '<input type="hidden" id="lp-js" name="lp_js" value="">'
+		. '<script>(function(f){var form=f&&f.form;if(!form)return;var set=function(){f.value=' . wp_json_encode( COMMENT_JS_TOKEN ) . ';};'
+		. 'form.addEventListener("focusin",set);form.addEventListener("pointerdown",set);})(document.getElementById("lp-js"));</script>';
+	return $traps . $submit_field;
+}
+
+/** Why a submitted comment looks automated, or '' if it passes. Logged-in users are never checked. */
+function comment_spam_reason( $post ) {
+	if ( is_user_logged_in() ) {
+		return '';
+	}
+	if ( '' !== trim( isset( $post['lp_website'] ) ? (string) $post['lp_website'] : '' ) ) {
+		return 'honeypot';
+	}
+	if ( ! isset( $post['lp_js'] ) || COMMENT_JS_TOKEN !== $post['lp_js'] ) {
+		return 'no-js';
+	}
+	return '';
+}
+
+/** pre_comment_on_post: runs only for wp-comments-post.php, before anything is saved. */
+function check_comment_spam() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- comment form has no nonce for visitors.
+	if ( '' !== comment_spam_reason( wp_unslash( $_POST ) ) ) {
+		wp_die(
+			'Το σχόλιο δεν στάλθηκε. Ενεργοποιήστε τη JavaScript στον browser σας και δοκιμάστε ξανά.',
+			'Σχόλιο',
+			array( 'response' => 403, 'back_link' => true )
+		);
+	}
+}
+
+/* ------------------------------------------------------------------ */
 /* Wiring                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -306,6 +354,11 @@ add_filter( 'login_errors', __NAMESPACE__ . '\\generic_login_error' );
 
 add_filter( 'rest_pre_dispatch', __NAMESPACE__ . '\\guard_private_routes', 10, 3 );
 add_filter( 'rest_index', __NAMESPACE__ . '\\filter_rest_index' );
+
+add_filter( 'comment_form_submit_field', __NAMESPACE__ . '\\comment_spam_fields' );
+add_action( 'pre_comment_on_post', __NAMESPACE__ . '\\check_comment_spam' );
+// Pingbacks and trackbacks are almost only spam on news sites.
+add_filter( 'pings_open', '__return_false' );
 
 // WordPress version in the page <head> and in feeds.
 remove_action( 'wp_head', 'wp_generator' );

@@ -307,3 +307,47 @@ add_action( 'wp_head', function () {
 		);
 	}
 }, 1 );
+
+/* ------------------------------------------------------------------ */
+/* Comment form: Greek labels, no placeholders, no Website field.      */
+/* ------------------------------------------------------------------ */
+
+add_filter( 'comment_form_defaults', function ( $defaults ) {
+	$user = wp_get_current_user();
+	$defaults['title_reply']          = 'Γράψτε σχόλιο';
+	$defaults['title_reply_to']       = 'Απάντηση σε %s';
+	$defaults['cancel_reply_link']    = 'Ακύρωση';
+	$defaults['label_submit']         = 'Δημοσίευση σχολίου';
+	$defaults['comment_notes_before'] = '<p class="comment-notes">Το email σας δεν δημοσιεύεται. Τα πεδία με <span class="required">*</span> είναι υποχρεωτικά.</p>';
+	if ( $user->exists() ) {
+		$defaults['logged_in_as'] = sprintf(
+			'<p class="logged-in-as">Συνδεδεμένος ως %s. <a href="%s">Αποσύνδεση</a></p>',
+			esc_html( $user->display_name ),
+			esc_url( wp_logout_url( get_permalink() ) )
+		);
+	}
+	return $defaults;
+}, 20 );
+
+// Runs last, so the parent theme's placeholder versions are replaced too.
+add_filter( 'comment_form_fields', function ( $fields ) {
+	$c   = wp_get_current_commenter();
+	$req = get_option( 'require_name_email' );
+	$mark = $req ? ' <span class="required">*</span>' : '';
+	$rq   = $req ? ' required' : '';
+
+	$fields['comment'] = '<p class="comment-form-comment"><label for="comment">Σχόλιο <span class="required">*</span></label>'
+		. '<textarea id="comment" name="comment" rows="5" maxlength="65525" required></textarea></p>';
+	if ( isset( $fields['author'] ) ) {
+		$fields['author'] = sprintf( '<p class="comment-form-author"><label for="author">Όνομα%s</label><input id="author" name="author" type="text" value="%s" maxlength="245" autocomplete="name"%s></p>', $mark, esc_attr( $c['comment_author'] ), $rq );
+	}
+	if ( isset( $fields['email'] ) ) {
+		$fields['email'] = sprintf( '<p class="comment-form-email"><label for="email">Email%s</label><input id="email" name="email" type="email" value="%s" maxlength="100" autocomplete="email"%s></p>', $mark, esc_attr( $c['comment_author_email'] ), $rq );
+	}
+	if ( isset( $fields['cookies'] ) ) {
+		$fields['cookies'] = '<p class="comment-form-cookies-consent"><input id="wp-comment-cookies-consent" name="wp-comment-cookies-consent" type="checkbox" value="yes"'
+			. ( empty( $c['comment_author_email'] ) ? '' : ' checked' ) . '><label for="wp-comment-cookies-consent">Αποθήκευση ονόματος και email σε αυτόν τον browser για το επόμενο σχόλιο.</label></p>';
+	}
+	unset( $fields['url'] ); // a Website field mostly attracts link spam
+	return $fields;
+}, 99 );

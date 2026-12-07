@@ -2,7 +2,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.2.0
+Version:     1.2.1
 Text Domain: tourkikanea
 */
 
@@ -198,7 +198,19 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-postnav small { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
 
 /* comments */
-.comments-area { margin-top: 40px; font-size: 16px; }
+.comments-area { margin-top: 40px; font-size: 16px; max-width: 40em; }
+.comment-reply-title { font-size: 24px; margin-bottom: 8px; }
+.comment-reply-title small { font: 14px var(--sans); margin-left: 8px; }
+.comment-reply-title small a, .logged-in-as a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.comment-notes, .logged-in-as { font-size: 14px; color: var(--muted); margin: 0 0 16px; }
+.comment-form p { margin: 0 0 14px; }
+.comment-form label { display: block; font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+.comment-form .required { color: var(--accent); }
+.comment-form textarea { min-height: 130px; resize: vertical; display: block; }
+.comment-form input:focus, .comment-form textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+.comment-form-cookies-consent { display: flex; gap: 8px; align-items: flex-start; }
+.comment-form-cookies-consent input { margin-top: 5px; }
+.comment-form-cookies-consent label { font-weight: 400; font-size: 14px; color: var(--ink-2); margin: 0; }
 .comment-list { list-style: none; padding: 0; }
 .comment-list .children { list-style: none; padding-left: 12px; }
 .comment-body { padding: 14px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
