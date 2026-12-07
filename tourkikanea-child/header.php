@@ -22,6 +22,9 @@
 			<span class="tn-date"><?php echo esc_html( tn_greek_date( current_datetime(), 'weekday' ) ); ?></span>
 			<span class="tn-topbar-end">
 				<a href="<?php echo esc_url( get_category_link( 366 ) ); ?>">Όλη η επικαιρότητα</a>
+				<?php if ( tn_page_url( 'contact' ) ) : ?>
+					<a href="<?php echo esc_url( tn_page_url( 'contact' ) ); ?>">Επικοινωνία</a>
+				<?php endif; ?>
 				<button class="tn-theme" type="button" aria-pressed="false" hidden>Σκούρο θέμα</button>
 			</span>
 		</div>

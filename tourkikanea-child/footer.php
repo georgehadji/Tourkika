@@ -35,10 +35,11 @@
 		<div class="tn-wrap tn-footer-legal">
 			<span>© <?php echo esc_html( wp_date( 'Y' ) ); ?> <?php bloginfo( 'name' ); ?></span>
 			<?php
-			// Privacy page: the one chosen in Settings → Privacy. Terms: the Greek "oroi-xrisis" page.
+			// Privacy page: the one chosen in Settings → Privacy. Contact and terms: found by their addresses.
 			$tn_legal = array_filter( array(
+				'Επικοινωνία'        => tn_page_url( 'contact' ),
 				'Πολιτική απορρήτου' => get_privacy_policy_url(),
-				'Όροι χρήσης'        => ( $tn_terms = get_page_by_path( 'oroi-xrisis' ) ) ? get_permalink( $tn_terms ) : '',
+				'Όροι χρήσης'        => tn_page_url( 'oroi-xrisis' ),
 			) );
 			if ( $tn_legal || tn_ads_client() ) :
 				?>

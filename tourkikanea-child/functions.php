@@ -402,6 +402,12 @@ function tn_primary_menu() {
 	echo '</ul>';
 }
 
+/** Link to a published page by its address (e.g. 'contact'), or '' when there is none. */
+function tn_page_url( $slug ) {
+	$page = get_page_by_path( $slug );
+	return $page && 'publish' === $page->post_status ? get_permalink( $page ) : '';
+}
+
 /** True when the post body already opens with its own media (video/embed/the same image). */
 function tn_content_has_lead_media( $post_id = null ) {
 	$post_id = $post_id ?: get_the_ID();
