@@ -4,7 +4,7 @@
 <footer class="tn-footer">
 	<div class="tn-wrap tn-footer-top">
 		<div>
-			<div class="tn-logo"><a href="<?php echo esc_url( home_url( '/' ) ); ?>">TOURKIKA<span>NEA</span>.GR</a></div>
+			<div class="tn-logo"><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><img src="<?php echo esc_url( get_stylesheet_directory_uri() . '/images/logo-dark.png' ); ?>" width="327" height="40" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" loading="lazy"></a></div>
 			<p><?php bloginfo( 'description' ); ?></p>
 			<?php
 			wp_nav_menu( array(
