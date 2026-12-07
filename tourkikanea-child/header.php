@@ -1,0 +1,48 @@
+<?php defined( 'ABSPATH' ) || exit; ?><!DOCTYPE html>
+<html <?php language_attributes(); ?>>
+<head>
+<meta charset="<?php bloginfo( 'charset' ); ?>">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<?php wp_head(); ?>
+</head>
+<body <?php body_class(); ?>>
+<?php wp_body_open(); ?>
+<a class="skip-link screen-reader-text" href="#tn-main">Μετάβαση στο περιεχόμενο</a>
+
+<header class="tn-header">
+	<div class="tn-topbar">
+		<div class="tn-wrap">
+			<span class="tn-date"><?php echo esc_html( wp_date( 'l, j F Y' ) ); ?></span>
+			<a href="<?php echo esc_url( get_category_link( 366 ) ); ?>">Όλη η επικαιρότητα →</a>
+		</div>
+	</div>
+
+	<div class="tn-masthead tn-wrap">
+		<?php $tag = is_front_page() ? 'h1' : 'div'; ?>
+		<<?php echo $tag; // phpcs:ignore ?> class="tn-logo">
+			<a href="<?php echo esc_url( home_url( '/' ) ); ?>" rel="home">
+				<?php if ( has_custom_logo() ) : ?>
+					<?php echo wp_get_attachment_image( get_theme_mod( 'custom_logo' ), 'full', false, array( 'alt' => get_bloginfo( 'name' ) ) ); ?>
+				<?php else : ?>
+					TOURKIKA<span>NEA</span>.GR
+				<?php endif; ?>
+			</a>
+		</<?php echo $tag; // phpcs:ignore ?>>
+		<?php if ( get_bloginfo( 'description' ) ) : ?>
+			<p class="tn-tagline"><?php bloginfo( 'description' ); ?></p>
+		<?php endif; ?>
+	</div>
+
+	<nav class="tn-nav" aria-label="Κεντρικό μενού">
+		<div class="tn-wrap">
+			<button class="tn-menu-toggle" type="button" aria-expanded="false" aria-controls="tn-menu">☰ Ενότητες</button>
+			<?php tn_primary_menu(); ?>
+			<form class="tn-search" role="search" method="get" action="<?php echo esc_url( home_url( '/' ) ); ?>">
+				<label class="screen-reader-text" for="tn-s">Αναζήτηση</label>
+				<input id="tn-s" type="search" name="s" placeholder="Αναζήτηση…" value="<?php echo esc_attr( get_search_query() ); ?>">
+			</form>
+		</div>
+	</nav>
+</header>
+
+<main id="tn-main">

@@ -1,0 +1,105 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+get_header();
+
+$tn_seen = array();
+
+/* Lead: newest story + 3 next to it. */
+$tn_top = tn_query( array( 'posts_per_page' => 4 ) );
+?>
+<div class="tn-wrap">
+	<section class="tn-lead" aria-label="Κύρια θέματα">
+		<?php
+		$tn_i = 0;
+		while ( $tn_top->have_posts() ) :
+			$tn_top->the_post();
+			$tn_seen[] = get_the_ID();
+			if ( 0 === $tn_i ) :
+				?>
+				<article class="tn-lead-main">
+					<?php tn_thumb( null, 'large', true, true ); ?>
+					<?php tn_kicker(); ?>
+					<h2><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2>
+					<p class="tn-excerpt"><?php echo esc_html( tn_excerpt( 40 ) ); ?></p>
+					<div class="tn-meta"><?php tn_date(); ?></div>
+				</article>
+				<div class="tn-lead-side">
+				<?php
+			else :
+				tn_card();
+			endif;
+			$tn_i++;
+		endwhile;
+		if ( $tn_i > 0 ) {
+			echo '</div>';
+		}
+		wp_reset_postdata();
+		?>
+	</section>
+
+	<?php
+	/* Latest strip. */
+	$tn_more = tn_query( array( 'posts_per_page' => 4, 'post__not_in' => $tn_seen ) );
+	if ( $tn_more->have_posts() ) :
+		?>
+		<section class="tn-section">
+			<div class="tn-section-head">
+				<h2 class="tn-section-title">Πρόσφατα</h2>
+				<a class="tn-more" href="<?php echo esc_url( get_category_link( 366 ) ); ?>">Όλα →</a>
+			</div>
+			<div class="tn-grid">
+				<?php
+				while ( $tn_more->have_posts() ) :
+					$tn_more->the_post();
+					$tn_seen[] = get_the_ID();
+					tn_card();
+				endwhile;
+				wp_reset_postdata();
+				?>
+			</div>
+		</section>
+		<?php
+	endif;
+
+	/* Category sections, two per row: lead card + headline list each. */
+	$tn_cats = array_values( array_filter( array_map( 'get_category', TN_HOME_SECTIONS ), function ( $c ) {
+		return $c instanceof WP_Term;
+	} ) );
+
+	foreach ( array_chunk( $tn_cats, 2 ) as $tn_pair ) :
+		echo '<div class="tn-section"><div class="tn-cat-pair">';
+		foreach ( $tn_pair as $tn_cat ) :
+			$tn_q = tn_query( array( 'cat' => $tn_cat->term_id, 'posts_per_page' => 5, 'post__not_in' => $tn_seen ) );
+			?>
+			<section aria-labelledby="tn-cat-<?php echo (int) $tn_cat->term_id; ?>">
+				<div class="tn-section-head">
+					<h2 class="tn-section-title" id="tn-cat-<?php echo (int) $tn_cat->term_id; ?>"><?php echo esc_html( $tn_cat->name ); ?></h2>
+					<a class="tn-more" href="<?php echo esc_url( get_category_link( $tn_cat ) ); ?>">Περισσότερα →</a>
+				</div>
+				<?php
+				$tn_j = 0;
+				while ( $tn_q->have_posts() ) :
+					$tn_q->the_post();
+					$tn_seen[] = get_the_ID();
+					if ( 0 === $tn_j ) {
+						tn_card( array( 'excerpt' => 22 ) );
+						echo '<ul class="tn-list" style="margin-top:18px">';
+					} else {
+						tn_list_item();
+					}
+					$tn_j++;
+				endwhile;
+				if ( $tn_j > 0 ) {
+					echo '</ul>';
+				}
+				wp_reset_postdata();
+				?>
+			</section>
+			<?php
+		endforeach;
+		echo '</div></div>';
+	endforeach;
+	?>
+</div>
+<?php
+get_footer();
