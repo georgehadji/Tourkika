@@ -42,6 +42,16 @@ function tn_no_page_comments( $open, $post_id ) {
 	return 'page' === get_post_type( $post_id ) ? false : $open;
 }
 
+// Settings → Privacy can still hold WordPress's default ID 3, which on this site is a 2010 article.
+// Accept only a page there; otherwise fall back to the published page at /privacy-policy/.
+add_filter( 'privacy_policy_url', function ( $url, $page_id ) {
+	if ( $url && 'page' === get_post_type( $page_id ) ) {
+		return $url;
+	}
+	$page = get_page_by_path( 'privacy-policy' );
+	return $page && 'publish' === $page->post_status ? get_permalink( $page ) : '';
+}, 10, 2 );
+
 // Auto-excerpts end in "…" rather than " [&hellip;]" (the parent's filter used to strip that).
 add_filter( 'excerpt_more', function () {
 	return '…';
