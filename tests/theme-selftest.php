@@ -64,6 +64,14 @@ ok( 'slot: plain id', '2818491480' === tn_ads_slot_id( '2818491480' ) );
 ok( 'slot: ids run together', '2818491480' === tn_ads_slot_id( '2385420824641602838542082464160282818491480' ) );
 ok( 'slot: whole ad code', '4828035162' === tn_ads_slot_id( '<ins class="adsbygoogle" data-ad-client="ca-pub-3854208246416028" data-ad-slot="4828035162"></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script>' ) );
 ok( 'slot: empty stays empty', '' === tn_ads_slot_id( '' ) );
+$GLOBALS['content'] = '[video width="640" height="360" mp4="https://tourkikanea.gr/wp-content/uploads/2026/12/Ρουμανία.mp4"][/video]<p>κείμενο';
+ok( 'video: shortcode file', 'https://tourkikanea.gr/wp-content/uploads/2026/12/Ρουμανία.mp4' === tn_video_file( (object) array( 'ID' => 1, 'post_content' => $GLOBALS['content'] ) ) );
+$GLOBALS['content'] = 'https://example.com/a/clip.webm';
+ok( 'video: bare URL', 'https://example.com/a/clip.webm' === tn_video_file( (object) array( 'ID' => 1, 'post_content' => $GLOBALS['content'] ) ) );
+$GLOBALS['content'] = '<p>https://www.youtube.com/watch?v=abc</p>';
+ok( 'video: youtube has no file', '' === tn_video_file( (object) array( 'ID' => 1, 'post_content' => $GLOBALS['content'] ) ) );
+$GLOBALS['content'] = '<p>κείμενο χωρίς βίντεο</p>';
+ok( 'video: none', '' === tn_video_file( (object) array( 'ID' => 1, 'post_content' => $GLOBALS['content'] ) ) );
 echo $fails ? "
 $fails FAILED
 " : "

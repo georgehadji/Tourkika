@@ -314,6 +314,33 @@ function tn_has_video( $post_id = null ) {
 	return (bool) preg_match( '/\.(?:mp4|webm|m4v)\b|\[video|<video|youtube\.com|youtu\.be|vimeo\.com/i', $head );
 }
 
+/** First self-hosted video file near the top of the post, or ''. YouTube/Vimeo carry their own thumbnails. */
+function tn_video_file( $post ) {
+	if ( ! tn_has_video( $post->ID ) ) {
+		return '';
+	}
+	return preg_match( '/https?:\/\/[^\s"\'<>\[\]]+\.(?:mp4|webm|m4v)\b/i', substr( (string) $post->post_content, 0, 800 ), $m ) ? $m[0] : '';
+}
+
+/** Picture for the current post's video, the same URL in its poster and its VideoObject: the share image, else the site icon. */
+function tn_video_thumb() {
+	$d = tn_seo_data();
+	if ( ! empty( $d['image']['url'] ) ) {
+		return $d['image']['url'];
+	}
+	$icon = get_option( 'site_icon' ) ? wp_get_attachment_image_src( (int) get_option( 'site_icon' ), 'full' ) : false;
+	return $icon ? $icon[0] : '';
+}
+
+// Google indexes a video only when it has a thumbnail: every <video> in the post being read gets a poster.
+add_filter( 'the_content', function ( $html ) {
+	if ( ! is_singular( 'post' ) || get_the_ID() !== get_queried_object_id() || false === stripos( $html, '<video' ) ) {
+		return $html;
+	}
+	$thumb = tn_video_thumb();
+	return $thumb ? preg_replace( '/<video\b(?![^>]*\bposter=)/i', '<video poster="' . esc_url( $thumb ) . '"', $html ) : $html;
+}, 20 );
+
 /** Featured image, else first image in the content; video posts get a play badge (and a plain frame when they have no image); otherwise nothing. */
 function tn_thumb( $post_id = null, $size = 'medium_large', $link = true, $eager = false ) {
 	$post_id = $post_id ?: get_the_ID();
@@ -752,6 +779,19 @@ add_action( 'wp_head', function () {
 			$article['isBasedOn'] = array( '@type' => 'CreativeWork', 'publisher' => array( '@type' => 'Organization', 'name' => $src['name'] ) );
 		}
 		$graph[] = $article;
+		// Self-hosted videos: Search Console reports "No thumbnail URL provided" without this.
+		$video = tn_video_file( $post );
+		$thumb = $video ? tn_video_thumb() : '';
+		if ( $thumb ) {
+			$graph[] = array(
+				'@type'        => 'VideoObject',
+				'name'         => $article['headline'],
+				'description'  => $d['desc'],
+				'thumbnailUrl' => array( $thumb ),
+				'uploadDate'   => $article['datePublished'],
+				'contentUrl'   => $video,
+			);
+		}
 	}
 	$out[] = '<script type="application/ld+json">' . wp_json_encode( array( '@context' => 'https://schema.org', '@graph' => $graph ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . '</script>';
 	echo implode( "\n", $out ) . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput -- each part escaped above.
