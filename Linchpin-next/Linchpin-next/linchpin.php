@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Linchpin
- * Description: Small, no-settings hardening for tourkikanea.gr: hides usernames, rate-limits logins, hides the WordPress version, locks MCP REST routes to logged-in users.
- * Version: 0.2.1
+ * Description: Small, no-settings hardening for tourkikanea.gr: hides usernames, rate-limits logins, hides the WordPress version, locks MCP REST routes to editors, sends security headers, disables the admin file editor.
+ * Version: 0.3.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Linchpin Security
@@ -17,8 +17,18 @@ defined( 'ABSPATH' ) || exit;
 const MAX_FAILS = 5;
 /** Window in which failures are counted, and lockout length (seconds). */
 const LOCKOUT_SECONDS = 15 * 60;
-/** REST namespaces that only logged-in users may reach. */
+/** An IP locked out this many times within LONG_LOCKOUT_SECONDS stays locked for that long. */
+const LONG_LOCKOUT_AFTER = 3;
+const LONG_LOCKOUT_SECONDS = 24 * 60 * 60;
+/** REST namespaces that only users with PRIVATE_REST_CAP may reach. */
 const PRIVATE_REST_PREFIXES = array( '/mcp', '/elementor-mcp-composer', '/wp-abilities' );
+/** Contributors and above; subscribers are refused. */
+const PRIVATE_REST_CAP = 'edit_posts';
+
+// Theme/plugin file editor off (same as DISALLOW_FILE_EDIT in wp-config.php).
+if ( ! defined( 'DISALLOW_FILE_EDIT' ) ) {
+	define( 'DISALLOW_FILE_EDIT', true );
+}
 
 /* ------------------------------------------------------------------ */
 /* 1. Username enumeration                                             */
@@ -79,12 +89,26 @@ function filter_sitemap_provider( $provider, $name ) {
 /* ------------------------------------------------------------------ */
 
 /**
- * shortcut: keys on REMOTE_ADDR only. Behind a proxy/CDN every visitor shares
- * the proxy IP and a lockout would hit everyone; then read the real IP from the
- * proxy's trusted header instead (never trust X-Forwarded-For from the open web).
+ * Visitor IP. When REMOTE_ADDR is a loopback/private address the request came
+ * through a reverse proxy on this server or its network: use the address that
+ * proxy reports, or every visitor would share one IP and one lockout would hit
+ * everyone. Forwarding headers on requests from public addresses are ignored.
+ * shortcut: trusts X-Real-IP, then the last X-Forwarded-For hop, from a local proxy.
+ * A proxy that passes these headers through unchanged lets clients fake them;
+ * then make the proxy overwrite X-Real-IP.
  */
 function client_ip() {
 	$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '';
+	if ( filter_var( $ip, FILTER_VALIDATE_IP ) && ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+		$hops = isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? explode( ',', (string) $_SERVER['HTTP_X_FORWARDED_FOR'] ) : array();
+		foreach ( array( isset( $_SERVER['HTTP_X_REAL_IP'] ) ? $_SERVER['HTTP_X_REAL_IP'] : '', end( $hops ) ) as $forwarded ) {
+			$forwarded = trim( (string) $forwarded );
+			if ( filter_var( $forwarded, FILTER_VALIDATE_IP ) ) {
+				$ip = $forwarded;
+				break;
+			}
+		}
+	}
 	if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ) {
 		// One IPv6 subscriber usually holds a whole /64: count the prefix, not the address.
 		return inet_ntop( substr( inet_pton( $ip ), 0, 8 ) . str_repeat( "\0", 8 ) ) . '/64';
@@ -93,7 +117,7 @@ function client_ip() {
 }
 
 function lockout_message() {
-	return sprintf( 'Πολλές αποτυχημένες προσπάθειες. Δοκιμάστε ξανά σε %d λεπτά.', (int) ( LOCKOUT_SECONDS / 60 ) );
+	return 'Πολλές αποτυχημένες προσπάθειες. Δοκιμάστε ξανά αργότερα.';
 }
 
 function fail_key( $ip ) {
@@ -104,11 +128,41 @@ function is_locked( $ip ) {
 	return (int) get_transient( fail_key( $ip ) ) >= MAX_FAILS;
 }
 
-/** wp_login_failed: count the failure for this IP. */
+/**
+ * wp_login_failed: count the failure for this IP. The failure that reaches
+ * MAX_FAILS starts a lockout; repeat offenders get the long one.
+ */
 function record_failure() {
-	$key   = fail_key( client_ip() );
+	$ip = client_ip();
+	if ( is_locked( $ip ) ) {
+		return; // Attempts during a lockout neither extend nor shorten it.
+	}
+	$key   = fail_key( $ip );
 	$fails = (int) get_transient( $key ) + 1;
-	set_transient( $key, $fails, LOCKOUT_SECONDS );
+	$ttl   = LOCKOUT_SECONDS;
+	if ( $fails >= MAX_FAILS ) {
+		$strikes_key = 'linchpin_strikes_' . md5( $ip );
+		$strikes     = (int) get_transient( $strikes_key ) + 1;
+		set_transient( $strikes_key, $strikes, LONG_LOCKOUT_SECONDS );
+		if ( $strikes >= LONG_LOCKOUT_AFTER ) {
+			$ttl = LONG_LOCKOUT_SECONDS;
+		}
+		error_log( sprintf( 'Linchpin: login lockout #%d for %s (%d seconds)', $strikes, $ip, $ttl ) );
+	}
+	set_transient( $key, $fails, $ttl );
+}
+
+/**
+ * authenticate (first): a locked IP is refused whatever it sends, so drop core's
+ * password checks for this request and save the hashing work during an attack.
+ */
+function skip_password_check( $user ) {
+	if ( is_locked( client_ip() ) ) {
+		remove_filter( 'authenticate', 'wp_authenticate_username_password', 20 );
+		remove_filter( 'authenticate', 'wp_authenticate_email_password', 20 );
+		remove_filter( 'authenticate', 'wp_authenticate_application_password', 20 );
+	}
+	return $user;
 }
 
 /** authenticate (late priority): refuse every attempt from a locked IP, even with a correct password. */
@@ -155,7 +209,7 @@ function generic_login_error( $message ) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 3. MCP / abilities REST routes: logged-in users only                */
+/* 3. MCP / abilities REST routes: users who can edit posts only       */
 /* ------------------------------------------------------------------ */
 
 function is_private_route( $route ) {
@@ -167,37 +221,68 @@ function is_private_route( $route ) {
 	return false;
 }
 
-/** rest_pre_dispatch: stop anonymous requests to private routes before any callback runs. */
+/** rest_pre_dispatch: stop visitors and subscribers before any private-route callback runs. */
 function guard_private_routes( $result, $server, $request ) {
-	if ( null !== $result || is_user_logged_in() ) {
+	if ( null !== $result || current_user_can( PRIVATE_REST_CAP ) ) {
 		return $result;
 	}
 	if ( is_private_route( $request->get_route() ) ) {
-		return new \WP_Error( 'rest_forbidden', 'Authentication required.', array( 'status' => 401 ) );
+		return is_user_logged_in()
+			? new \WP_Error( 'rest_forbidden', 'Not allowed.', array( 'status' => 403 ) )
+			: new \WP_Error( 'rest_forbidden', 'Authentication required.', array( 'status' => 401 ) );
 	}
 	return $result;
 }
 
-/** rest_index: hide private namespaces and routes from the public /wp-json/ listing. */
+/** rest_index: hide private namespaces/routes, and the user routes for visitors, from the /wp-json/ listing. */
 function filter_rest_index( $response ) {
-	if ( is_user_logged_in() ) {
+	$hide_private = ! current_user_can( PRIVATE_REST_CAP );
+	$hide_users   = ! is_user_logged_in();
+	if ( ! $hide_private && ! $hide_users ) {
 		return $response;
 	}
 	$data = $response->get_data();
-	if ( isset( $data['namespaces'] ) ) {
+	if ( $hide_private && isset( $data['namespaces'] ) ) {
 		$data['namespaces'] = array_values( array_filter( $data['namespaces'], function ( $ns ) {
 			return ! is_private_route( '/' . $ns );
 		} ) );
 	}
 	if ( isset( $data['routes'] ) ) {
 		foreach ( array_keys( $data['routes'] ) as $route ) {
-			if ( is_private_route( $route ) || 0 === strpos( $route, '/wp/v2/users' ) ) {
+			if ( ( $hide_private && is_private_route( $route ) ) || ( $hide_users && 0 === strpos( $route, '/wp/v2/users' ) ) ) {
 				unset( $data['routes'][ $route ] );
 			}
 		}
 	}
 	$response->set_data( $data );
 	return $response;
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. Security headers (public pages)                                  */
+/* ------------------------------------------------------------------ */
+
+/** The host already sends X-Content-Type-Options. $embed: /post/embed/ pages are meant to be framed by other sites. */
+function security_headers( $embed = false ) {
+	$headers = array(
+		'Referrer-Policy'    => 'strict-origin-when-cross-origin',
+		'Permissions-Policy' => 'camera=(), microphone=(), geolocation=()',
+	);
+	if ( ! $embed ) {
+		$headers['X-Frame-Options'] = 'SAMEORIGIN';
+	}
+	if ( is_ssl() ) {
+		// No includeSubDomains/preload: those cannot be taken back quickly.
+		$headers['Strict-Transport-Security'] = 'max-age=31536000';
+	}
+	return $headers;
+}
+
+/** send_headers: fires for front-end requests, not wp-admin. */
+function send_security_headers( $wp ) {
+	foreach ( security_headers( ! empty( $wp->query_vars['embed'] ) ) as $name => $value ) {
+		header( $name . ': ' . $value );
+	}
 }
 
 /* ------------------------------------------------------------------ */
@@ -213,7 +298,9 @@ add_filter( 'comment_class', __NAMESPACE__ . '\\filter_comment_class' );
 add_action( 'lostpassword_post', __NAMESPACE__ . '\\limit_lost_password' );
 
 add_action( 'wp_login_failed', __NAMESPACE__ . '\\record_failure' );
+add_filter( 'authenticate', __NAMESPACE__ . '\\skip_password_check', 1 );
 add_filter( 'authenticate', __NAMESPACE__ . '\\check_lockout', 99 );
+add_action( 'send_headers', __NAMESPACE__ . '\\send_security_headers' );
 add_action( 'wp_login', __NAMESPACE__ . '\\clear_failures' );
 add_filter( 'login_errors', __NAMESPACE__ . '\\generic_login_error' );
 

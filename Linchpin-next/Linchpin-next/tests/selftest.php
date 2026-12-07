@@ -18,9 +18,17 @@ $GLOBALS['logged_in']  = false;
 function add_filter( $hook, $cb, $prio = 10, $args = 1 ) { $GLOBALS['hooks'][ $hook ][] = $cb; }
 function add_action( $hook, $cb, $prio = 10, $args = 1 ) { add_filter( $hook, $cb, $prio, $args ); }
 function remove_action( $hook, $cb ) {}
+function remove_filter( $hook, $cb, $prio = 10 ) { $GLOBALS['removed'][] = $cb; }
 function is_user_logged_in() { return $GLOBALS['logged_in']; }
+function current_user_can( $cap ) { return $GLOBALS['logged_in'] && $GLOBALS['can']; }
+function is_ssl() { return $GLOBALS['ssl']; }
+$GLOBALS['can']     = true; // logged-in user is an editor unless a test says otherwise
+$GLOBALS['ssl']     = false;
+$GLOBALS['removed'] = array();
+$GLOBALS['ttl']     = array();
+ini_set( 'error_log', 'Windows' === PHP_OS_FAMILY ? 'nul' : '/dev/null' ); // lockouts are logged; keep test output clean
 function get_transient( $k ) { return isset( $GLOBALS['transients'][ $k ] ) ? $GLOBALS['transients'][ $k ] : false; }
-function set_transient( $k, $v, $ttl ) { $GLOBALS['transients'][ $k ] = $v; return true; }
+function set_transient( $k, $v, $ttl ) { $GLOBALS['transients'][ $k ] = $v; $GLOBALS['ttl'][ $k ] = $ttl; return true; }
 function delete_transient( $k ) { unset( $GLOBALS['transients'][ $k ] ); return true; }
 function is_feed() { return $GLOBALS['is_feed']; }
 function get_bloginfo( $k ) { return 'SITE'; }
@@ -149,6 +157,65 @@ check( 'index: private and user routes hidden', array_keys( $idx['routes'] ) ===
 /* oEmbed + sitemap */
 check( 'oembed author removed', filter_oembed_data( array( 'title' => 't', 'author_name' => 'admin', 'author_url' => 'u' ) ) === array( 'title' => 't' ) );
 check( 'users sitemap dropped', false === filter_sitemap_provider( 'p', 'users' ) && 'p' === filter_sitemap_provider( 'p', 'posts' ) );
+
+/* reverse proxy: real visitor IP */
+$_SERVER['REMOTE_ADDR']    = '127.0.0.1';
+$_SERVER['HTTP_X_REAL_IP'] = '203.0.113.20';
+check( 'proxy: X-Real-IP used behind loopback', '203.0.113.20' === Linchpin\client_ip() );
+unset( $_SERVER['HTTP_X_REAL_IP'] );
+$_SERVER['REMOTE_ADDR']          = '10.0.0.5';
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '1.2.3.4, 198.51.100.99';
+check( 'proxy: last X-Forwarded-For hop used behind private IP', '198.51.100.99' === Linchpin\client_ip() );
+$_SERVER['HTTP_X_FORWARDED_FOR'] = 'garbage';
+check( 'proxy: invalid header falls back to REMOTE_ADDR', '10.0.0.5' === Linchpin\client_ip() );
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '2001:db8:9:9:aaaa::1';
+check( 'proxy: forwarded IPv6 bucketed to /64', '2001:db8:9:9::/64' === Linchpin\client_ip() );
+unset( $_SERVER['HTTP_X_FORWARDED_FOR'] );
+check( 'proxy: no header keeps REMOTE_ADDR', '10.0.0.5' === Linchpin\client_ip() );
+$_SERVER['REMOTE_ADDR']    = '203.0.113.9';
+$_SERVER['HTTP_X_REAL_IP'] = '1.1.1.1';
+check( 'public REMOTE_ADDR: forwarded header ignored', '203.0.113.9' === Linchpin\client_ip() );
+unset( $_SERVER['HTTP_X_REAL_IP'] );
+
+/* lockout length, repeat offenders, no hashing while locked */
+$_SERVER['REMOTE_ADDR'] = '198.51.100.200';
+$key                    = Linchpin\fail_key( '198.51.100.200' );
+Linchpin\skip_password_check( null );
+check( 'not locked: core password checks kept', array() === $GLOBALS['removed'] );
+for ( $lock = 1; $lock <= Linchpin\LONG_LOCKOUT_AFTER; $lock++ ) {
+	for ( $i = 0; $i < Linchpin\MAX_FAILS; $i++ ) { record_failure(); }
+	$want = $lock < Linchpin\LONG_LOCKOUT_AFTER ? Linchpin\LOCKOUT_SECONDS : Linchpin\LONG_LOCKOUT_SECONDS;
+	check( "lockout #$lock lasts $want seconds", $want === $GLOBALS['ttl'][ $key ] );
+	if ( $lock < Linchpin\LONG_LOCKOUT_AFTER ) {
+		delete_transient( $key ); // lockout expired
+	}
+}
+$GLOBALS['ttl'][ $key ] = 'untouched';
+record_failure();
+check( 'attempt while locked does not restart the lockout', 'untouched' === $GLOBALS['ttl'][ $key ] && Linchpin\MAX_FAILS === $GLOBALS['transients'][ $key ] );
+Linchpin\skip_password_check( null );
+check( 'locked: core password checks removed', in_array( 'wp_authenticate_username_password', $GLOBALS['removed'], true ) && 3 === count( $GLOBALS['removed'] ) );
+
+/* private REST routes need edit_posts */
+$GLOBALS['logged_in'] = true;
+$GLOBALS['can']       = false;
+$r = guard_private_routes( null, null, new Fake_Request( '/mcp' ) );
+check( 'subscriber: /mcp blocked with 403', $r instanceof WP_Error && 403 === $r->data['status'] );
+check( 'subscriber: posts allowed', null === guard_private_routes( null, null, new Fake_Request( '/wp/v2/posts' ) ) );
+$idx = filter_rest_index( new Fake_Response( array(
+	'namespaces' => array( 'mcp', 'wp/v2' ),
+	'routes'     => array( '/mcp' => 1, '/wp/v2/users' => 1 ),
+) ) )->get_data();
+check( 'subscriber index: private hidden, user routes kept', array( 'wp/v2' ) === $idx['namespaces'] && array( '/wp/v2/users' ) === array_keys( $idx['routes'] ) );
+$GLOBALS['can']       = true;
+$GLOBALS['logged_in'] = false;
+
+/* security headers */
+$h = Linchpin\security_headers();
+check( 'headers: frame, referrer, permissions; no HSTS on http', isset( $h['X-Frame-Options'], $h['Referrer-Policy'], $h['Permissions-Policy'] ) && ! isset( $h['Strict-Transport-Security'] ) );
+check( 'headers: embed pages stay frameable', ! isset( Linchpin\security_headers( true )['X-Frame-Options'] ) );
+$GLOBALS['ssl'] = true;
+check( 'headers: HSTS on https', 'max-age=31536000' === Linchpin\security_headers()['Strict-Transport-Security'] );
 
 echo $fails ? "\n$fails FAILED\n" : "\nALL PASSED\n";
 exit( $fails ? 1 : 0 );

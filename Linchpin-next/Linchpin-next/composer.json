@@ -1,13 +1,8 @@
 {
   "name": "linchpin/linchpin",
-  "description": "High-Assurance WordPress Security Platform",
+  "description": "Small, no-settings hardening plugin for tourkikanea.gr",
   "type": "wordpress-plugin",
   "require": {
-    "php": "^8.2"
-  },
-  "autoload": {
-    "psr-4": {
-      "Linchpin\\": ""
-    }
+    "php": ">=7.4"
   }
 }
