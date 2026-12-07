@@ -42,7 +42,7 @@ if ( is_search() ) {
 							<?php tn_kicker(); ?>
 							<h2><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2>
 							<p class="tn-excerpt"><?php echo esc_html( tn_excerpt( 30 ) ); ?></p>
-							<div class="tn-meta"><?php tn_date(); ?></div>
+							<?php tn_meta(); ?>
 						</div>
 					</article>
 					<?php

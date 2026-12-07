@@ -4,8 +4,8 @@ get_header();
 
 $tn_seen = array();
 
-/* Lead: newest story + 3 next to it. */
-$tn_top = tn_query( array( 'posts_per_page' => 4 ) );
+/* Lead: newest story, then a time-stamped wire of the next six. */
+$tn_top = tn_query( array( 'posts_per_page' => 7 ) );
 ?>
 <div class="tn-wrap">
 	<section class="tn-lead" aria-label="Κύρια θέματα">
@@ -21,17 +21,19 @@ $tn_top = tn_query( array( 'posts_per_page' => 4 ) );
 					<?php tn_kicker(); ?>
 					<h2><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2>
 					<p class="tn-excerpt"><?php echo esc_html( tn_excerpt( 40 ) ); ?></p>
-					<div class="tn-meta"><?php tn_date(); ?></div>
+					<?php tn_meta( 'time' ); ?>
 				</article>
-				<div class="tn-lead-side">
+				<section class="tn-lead-side" aria-labelledby="tn-wire-title">
+					<h2 class="tn-section-title" id="tn-wire-title">Στον τουρκικό Τύπο</h2>
+					<ol class="tn-wire">
 				<?php
 			else :
-				tn_card();
+				tn_wire_item();
 			endif;
 			$tn_i++;
 		endwhile;
 		if ( $tn_i > 0 ) {
-			echo '</div>';
+			echo '</ol></section>';
 		}
 		wp_reset_postdata();
 		?>
@@ -45,7 +47,7 @@ $tn_top = tn_query( array( 'posts_per_page' => 4 ) );
 		<section class="tn-section">
 			<div class="tn-section-head">
 				<h2 class="tn-section-title">Πρόσφατα</h2>
-				<a class="tn-more" href="<?php echo esc_url( get_category_link( 366 ) ); ?>">Όλα →</a>
+				<a class="tn-more" href="<?php echo esc_url( get_category_link( 366 ) ); ?>">Όλα τα πρόσφατα</a>
 			</div>
 			<div class="tn-grid">
 				<?php
@@ -74,7 +76,7 @@ $tn_top = tn_query( array( 'posts_per_page' => 4 ) );
 			<section aria-labelledby="tn-cat-<?php echo (int) $tn_cat->term_id; ?>">
 				<div class="tn-section-head">
 					<h2 class="tn-section-title" id="tn-cat-<?php echo (int) $tn_cat->term_id; ?>"><?php echo esc_html( $tn_cat->name ); ?></h2>
-					<a class="tn-more" href="<?php echo esc_url( get_category_link( $tn_cat ) ); ?>">Περισσότερα →</a>
+					<a class="tn-more" href="<?php echo esc_url( get_category_link( $tn_cat ) ); ?>">Όλο το <?php echo esc_html( $tn_cat->name ); ?></a>
 				</div>
 				<?php
 				$tn_j = 0;

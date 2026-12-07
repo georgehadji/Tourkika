@@ -14,10 +14,17 @@ get_header();
 				<header class="tn-article-head">
 					<?php tn_kicker(); ?>
 					<h1><?php the_title(); ?></h1>
-					<div class="tn-meta">
-						<?php tn_date(); ?>
-						<?php if ( get_the_modified_date( 'Ymd' ) !== get_the_date( 'Ymd' ) ) : ?>
-							<span>Ενημερώθηκε: <?php echo esc_html( get_the_modified_date( 'j F Y' ) ); ?></span>
+					<?php $tn_orig = get_post_meta( get_the_ID(), 'tn_original_title', true ); ?>
+					<?php if ( $tn_orig ) : ?>
+						<p class="tn-orig" lang="tr"><?php echo esc_html( $tn_orig ); ?></p>
+					<?php endif; ?>
+					<div class="tn-meta-row">
+						<?php tn_meta( 'time', 'span' ); ?>
+						<?php
+						$tn_mod = get_post_datetime( null, 'modified' );
+						if ( $tn_mod && $tn_mod->format( 'Ymd' ) !== get_the_date( 'Ymd' ) ) :
+							?>
+							<span class="tn-meta">Ενημερώθηκε: <?php echo esc_html( tn_greek_date( $tn_mod ) ); ?></span>
 						<?php endif; ?>
 					</div>
 				</header>
@@ -42,6 +49,7 @@ get_header();
 
 				<div class="tn-share">
 					<span>Κοινοποίηση</span>
+					<button class="tn-share-native" type="button" hidden>Κοινοποίηση στο κινητό</button>
 					<a href="https://www.facebook.com/sharer/sharer.php?u=<?php echo $tn_url; // phpcs:ignore -- rawurlencoded ?>" target="_blank" rel="noopener">Facebook</a>
 					<a href="https://twitter.com/intent/tweet?url=<?php echo $tn_url; ?>&amp;text=<?php echo $tn_title; // phpcs:ignore ?>" target="_blank" rel="noopener">X</a>
 					<a href="https://api.whatsapp.com/send?text=<?php echo $tn_title . '%20' . $tn_url; // phpcs:ignore ?>" target="_blank" rel="noopener">WhatsApp</a>

@@ -6,4 +6,5 @@
 !/neural-optimizer-lite/
 !/Linchpin-next/
 !/.github/
+!/tests/
 .ruff_cache/

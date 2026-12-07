@@ -176,15 +176,84 @@ function tn_kicker( $post_id = null ) {
 	}
 }
 
-function tn_date( $post_id = null ) {
-	printf(
-		'<time datetime="%s">%s</time>',
-		esc_attr( get_the_date( 'c', $post_id ) ),
-		esc_html( get_the_date( 'j F Y', $post_id ) )
-	);
+/** Greek date from a DateTimeInterface, whatever the Site Language: "Δευτέρα, 7 Δεκεμβρίου 2026", "7 Δεκεμβρίου 2026, 14:32", "7 Δεκ". */
+function tn_greek_date( $dt, $mode = 'date' ) {
+	$months = array( 1 => 'Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου', 'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου' );
+	$short  = array( 1 => 'Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μαΐ', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ' );
+	$days   = array( 'Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο' );
+	$n      = (int) $dt->format( 'n' );
+	if ( 'short' === $mode ) {
+		return $dt->format( 'j' ) . ' ' . $short[ $n ];
+	}
+	$date = $dt->format( 'j' ) . ' ' . $months[ $n ] . ' ' . $dt->format( 'Y' );
+	if ( 'weekday' === $mode ) {
+		return $days[ (int) $dt->format( 'w' ) ] . ', ' . $date;
+	}
+	return 'time' === $mode ? $date . ', ' . $dt->format( 'H:i' ) : $date;
 }
 
-/** Featured image, else first image in the content, else an empty frame. */
+/** Publish date. data-rel: the footer script turns dates under a day old into "πριν από 2 ώρες" (page cache safe). */
+function tn_date( $post_id = null, $mode = 'date' ) {
+	$dt = get_post_datetime( $post_id );
+	if ( ! $dt ) {
+		return;
+	}
+	printf( '<time datetime="%s" data-rel>%s</time>', esc_attr( $dt->format( 'c' ) ), esc_html( tn_greek_date( $dt, $mode ) ) );
+}
+
+/**
+ * Where a story comes from: its Πηγή term, else (older posts) a body that opens with
+ * "Μετάφραση από Γενί Σαφάκ 25/6/2026". Returns array( 'name', 'url' ) or null.
+ */
+function tn_source( $post_id = null ) {
+	$post_id = $post_id ?: get_the_ID();
+	$terms   = get_the_terms( $post_id, 'tn_source' );
+	if ( is_array( $terms ) && $terms ) {
+		$url = get_term_link( $terms[0] );
+		return array( 'name' => $terms[0]->name, 'url' => is_wp_error( $url ) ? '' : $url );
+	}
+	$head = wp_html_excerpt( (string) get_post_field( 'post_content', $post_id ), 200 );
+	if ( preg_match( '/^\s*Μετάφραση\s+από\s+(?:τ[ηοα]ν?\s+)?(\S.{1,40}?)\s+\d{1,2}\/\d{1,2}\/\d{2,4}/u', $head, $m ) ) {
+		return array( 'name' => $m[1], 'url' => '' );
+	}
+	return null;
+}
+
+/** Meta line under a headline: "Γενί Σαφάκ, 7 Δεκεμβρίου 2026". */
+function tn_meta( $mode = 'date', $tag = 'div' ) {
+	echo '<' . $tag . ' class="tn-meta">'; // phpcs:ignore WordPress.Security.EscapeOutput -- fixed tag names.
+	$src = tn_source();
+	if ( $src ) {
+		echo $src['url']
+			? sprintf( '<a class="tn-source" href="%s">%s</a>, ', esc_url( $src['url'] ), esc_html( $src['name'] ) )
+			: sprintf( '<span class="tn-source">%s</span>, ', esc_html( $src['name'] ) );
+	}
+	tn_date( null, $mode );
+	echo '</' . $tag . '>'; // phpcs:ignore WordPress.Security.EscapeOutput
+}
+
+/** Time-first list item ("14:32 / 7 Δεκ" beside the headline): front-page wire and sidebar. */
+function tn_wire_item() {
+	$dt = get_post_datetime();
+	echo '<li>';
+	if ( $dt ) {
+		printf( '<time class="tn-clock" datetime="%s">%s<span>%s</span></time>', esc_attr( $dt->format( 'c' ) ), esc_html( $dt->format( 'H:i' ) ), esc_html( tn_greek_date( $dt, 'short' ) ) );
+	}
+	printf( '<div><h3><a href="%s">%s</a></h3>', esc_url( get_permalink() ), esc_html( get_the_title() ) );
+	$src = tn_source();
+	if ( $src ) {
+		printf( '<div class="tn-meta"><span class="tn-source">%s</span></div>', esc_html( $src['name'] ) );
+	}
+	echo '</div></li>';
+}
+
+/** True when the post opens with a video (old video posts are a bare .mp4 URL). */
+function tn_has_video( $post_id = null ) {
+	$head = substr( (string) get_post_field( 'post_content', $post_id ?: get_the_ID() ), 0, 800 );
+	return (bool) preg_match( '/\.(?:mp4|webm|m4v)\b|\[video|<video|youtube\.com|youtu\.be|vimeo\.com/i', $head );
+}
+
+/** Featured image, else first image in the content; video posts get a play badge (and a plain frame when they have no image); otherwise nothing. */
 function tn_thumb( $post_id = null, $size = 'medium_large', $link = true, $eager = false ) {
 	$post_id = $post_id ?: get_the_ID();
 	$attrs   = array( 'alt' => '' );
@@ -202,10 +271,17 @@ function tn_thumb( $post_id = null, $size = 'medium_large', $link = true, $eager
 	} else {
 		$img = '';
 	}
+	$class = 'tn-thumb';
+	if ( tn_has_video( $post_id ) ) {
+		$class .= ' tn-thumb--video';
+		$img   .= '<span class="tn-play">▶ Βίντεο</span>';
+	} elseif ( '' === $img ) {
+		return;
+	}
 	if ( $link ) {
-		printf( '<a class="tn-thumb" href="%s" tabindex="-1" aria-hidden="true">%s</a>', esc_url( get_permalink( $post_id ) ), $img ); // phpcs:ignore WordPress.Security.EscapeOutput -- core-generated img markup.
+		printf( '<a class="%s" href="%s" tabindex="-1" aria-hidden="true">%s</a>', esc_attr( $class ), esc_url( get_permalink( $post_id ) ), $img ); // phpcs:ignore WordPress.Security.EscapeOutput -- core-generated img markup.
 	} else {
-		echo '<div class="tn-thumb">' . $img . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<div class="' . esc_attr( $class ) . '">' . $img . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput
 	}
 }
 
@@ -226,20 +302,19 @@ function tn_card( $args = array() ) {
 	if ( $args['excerpt'] ) {
 		echo '<p class="tn-excerpt">' . esc_html( tn_excerpt( $args['excerpt'] ) ) . '</p>';
 	}
-	echo '<div class="tn-meta">';
-	tn_date();
-	echo '</div></article>';
+	tn_meta();
+	echo '</article>';
 }
 
 /** Headline-only list item. */
 function tn_list_item() {
 	printf(
-		'<li><h3><a href="%s">%s</a></h3><div class="tn-meta">',
+		'<li><h3><a href="%s">%s</a></h3>',
 		esc_url( get_permalink() ),
 		esc_html( get_the_title() )
 	);
-	tn_date();
-	echo '</div></li>';
+	tn_meta();
+	echo '</li>';
 }
 
 /** WP_Query with sane defaults for front-page blocks. */
@@ -289,7 +364,7 @@ function tn_content_has_lead_media( $post_id = null ) {
 	return false !== strpos( $stem, '/' ) && false !== strpos( $content, $stem );
 }
 
-// Greek content: lang="el" lets CSS uppercase drop accents (ΤΕΛΕΥΤΑΙΑ, not ΤΕΛΕΥΤΑ΄ΙΑ) even if Site Language is English.
+// Greek content: lang="el" gives Greek hyphenation and screen-reader voice even if Site Language is English.
 add_filter( 'language_attributes', function ( $output ) {
 	// Dashboard and login screen follow Site Language: leave them alone.
 	if ( is_admin() || ( isset( $GLOBALS['pagenow'] ) && 'wp-login.php' === $GLOBALS['pagenow'] ) ) {
@@ -351,3 +426,72 @@ add_filter( 'comment_form_fields', function ( $fields ) {
 	unset( $fields['url'] ); // a Website field mostly attracts link spam
 	return $fields;
 }, 99 );
+
+/* ------------------------------------------------------------------ */
+/* Source (Πηγή) and original Turkish headline                         */
+/* ------------------------------------------------------------------ */
+
+add_action( 'init', function () {
+	register_taxonomy( 'tn_source', 'post', array(
+		'labels'            => array(
+			'name'          => 'Πηγές',
+			'singular_name' => 'Πηγή',
+			'menu_name'     => 'Πηγές',
+			'all_items'     => 'Όλες οι πηγές',
+			'add_new_item'  => 'Νέα πηγή',
+			'search_items'  => 'Αναζήτηση πηγών',
+			'not_found'     => 'Δεν βρέθηκαν πηγές.',
+		),
+		'public'            => true,
+		'hierarchical'      => false,
+		'show_in_rest'      => true, // panel in the block editor
+		'show_admin_column' => true,
+		'rewrite'           => array( 'slug' => 'pigi' ),
+	) );
+	register_post_meta( 'post', 'tn_original_title', array(
+		'type'              => 'string',
+		'single'            => true,
+		'show_in_rest'      => true,
+		'sanitize_callback' => 'sanitize_text_field',
+		'auth_callback'     => function () { return current_user_can( 'edit_posts' ); },
+	) );
+	// New /pigi/ URLs need the rewrite rules rebuilt once after this version is installed.
+	if ( get_option( 'tn_rewrite_version' ) !== 'pigi-1' ) {
+		flush_rewrite_rules( false );
+		update_option( 'tn_rewrite_version', 'pigi-1' );
+	}
+} );
+
+add_action( 'add_meta_boxes_post', function () {
+	add_meta_box( 'tn-original-title', 'Πρωτότυπος τίτλος', function ( $post ) {
+		wp_nonce_field( 'tn_original_title', 'tn_original_title_nonce' );
+		printf(
+			'<input type="text" name="tn_original_title" value="%s" lang="tr" style="width:100%%"><p class="description">Ο τίτλος του τουρκικού άρθρου. Εμφανίζεται κάτω από τον τίτλο.</p>',
+			esc_attr( get_post_meta( $post->ID, 'tn_original_title', true ) )
+		);
+	}, null, 'side' );
+} );
+
+add_action( 'save_post_post', function ( $post_id ) {
+	if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || ! isset( $_POST['tn_original_title_nonce'] )
+		|| ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['tn_original_title_nonce'] ) ), 'tn_original_title' )
+		|| ! current_user_can( 'edit_post', $post_id ) ) {
+		return;
+	}
+	$value = isset( $_POST['tn_original_title'] ) ? sanitize_text_field( wp_unslash( $_POST['tn_original_title'] ) ) : '';
+	if ( '' === $value ) {
+		delete_post_meta( $post_id, 'tn_original_title' );
+	} else {
+		update_post_meta( $post_id, 'tn_original_title', $value );
+	}
+} );
+
+/** Headline quotes as Greek guillemets on the front end: "λέξη", “λέξη”, ¨λέξη¨ -> «λέξη». Runs after wptexturize. */
+function tn_guillemets( $title ) {
+	$open  = '(?:&#8220;|&#8222;|&quot;|&#034;|[“„"¨])';
+	$close = '(?:&#8221;|&#8220;|&quot;|&#034;|[”“"¨])';
+	return preg_replace( '/' . $open . '\s*([^"“”„¨]+?)\s*' . $close . '/u', '«$1»', $title );
+}
+add_filter( 'the_title', function ( $title ) {
+	return is_admin() ? $title : tn_guillemets( $title );
+}, 20 );

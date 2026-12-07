@@ -12,8 +12,8 @@
 <header class="tn-header">
 	<div class="tn-topbar">
 		<div class="tn-wrap">
-			<span class="tn-date"><?php echo esc_html( wp_date( 'l, j F Y' ) ); ?></span>
-			<a href="<?php echo esc_url( get_category_link( 366 ) ); ?>">Όλη η επικαιρότητα →</a>
+			<span class="tn-date"><?php echo esc_html( tn_greek_date( current_datetime(), 'weekday' ) ); ?></span>
+			<a href="<?php echo esc_url( get_category_link( 366 ) ); ?>">Όλη η επικαιρότητα</a>
 		</div>
 	</div>
 

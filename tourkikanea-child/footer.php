@@ -45,6 +45,24 @@
 		btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 	});
 })();
+// Dates under a day old read "πριν από 2 ώρες"; computed here so cached pages stay right.
+(function () {
+	var now = Date.now();
+	document.querySelectorAll('time[data-rel]').forEach(function (t) {
+		var m = Math.floor((now - Date.parse(t.dateTime)) / 60000);
+		if (!(m >= 0 && m < 1440)) return;
+		t.title = t.textContent;
+		t.textContent = m < 1 ? 'μόλις τώρα' : m < 60 ? 'πριν από ' + m + (m === 1 ? ' λεπτό' : ' λεπτά')
+			: 'πριν από ' + Math.floor(m / 60) + (m < 120 ? ' ώρα' : ' ώρες');
+	});
+	var share = document.querySelector('.tn-share-native');
+	if (share && navigator.share) {
+		share.hidden = false;
+		share.addEventListener('click', function () {
+			navigator.share({ title: document.title, url: location.href }).catch(function () {});
+		});
+	}
+})();
 </script>
 <?php wp_footer(); ?>
 </body>
