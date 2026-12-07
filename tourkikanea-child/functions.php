@@ -297,3 +297,13 @@ add_filter( 'language_attributes', function ( $output ) {
 	}
 	return preg_replace( '/lang="[^"]*"/', 'lang="el"', $output );
 } );
+
+// Start downloading the two Literata files every Greek page needs while the stylesheet is still loading.
+add_action( 'wp_head', function () {
+	foreach ( array( 'greek', 'latin' ) as $subset ) {
+		printf(
+			'<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>' . "\n",
+			esc_url( get_stylesheet_directory_uri() . '/fonts/literata-' . $subset . '.woff2' )
+		);
+	}
+}, 1 );
