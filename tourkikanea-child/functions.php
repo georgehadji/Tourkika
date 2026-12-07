@@ -791,6 +791,17 @@ function tn_ads_client() {
 	return preg_match( '/pub-(\d{10,20})/', (string) get_theme_mod( 'tn_ads_client' ), $m ) ? 'ca-pub-' . $m[1] : '';
 }
 
+/**
+ * Ad unit ID (10 digits) from whatever was pasted: the ID, the whole ad code, or the publisher and
+ * unit IDs run together. The unit ID is the data-ad-slot value, else the last 10 digits.
+ */
+function tn_ads_slot_id( $v ) {
+	if ( preg_match( '/data-ad-slot\s*=\s*["\']?(\d+)/', (string) $v, $m ) ) {
+		return $m[1];
+	}
+	return substr( preg_replace( '/\D/', '', (string) $v ), -10 );
+}
+
 add_action( 'customize_register', function ( $wp_customize ) {
 	$wp_customize->add_section( 'tn_ads', array(
 		'title'       => 'Διαφημίσεις (AdSense)',
@@ -802,9 +813,7 @@ add_action( 'customize_register', function ( $wp_customize ) {
 	} ) );
 	$wp_customize->add_control( 'tn_ads_client', array( 'section' => 'tn_ads', 'label' => 'Αναγνωριστικό εκδότη (ca-pub-…)' ) );
 	foreach ( TN_AD_SLOTS as $key => $label ) {
-		$wp_customize->add_setting( "tn_ads_slot_$key", array( 'sanitize_callback' => function ( $v ) {
-			return preg_replace( '/\D/', '', $v );
-		} ) );
+		$wp_customize->add_setting( "tn_ads_slot_$key", array( 'sanitize_callback' => 'tn_ads_slot_id' ) );
 		$wp_customize->add_control( "tn_ads_slot_$key", array( 'section' => 'tn_ads', 'label' => $label ) );
 	}
 } );
@@ -812,7 +821,7 @@ add_action( 'customize_register', function ( $wp_customize ) {
 /** One responsive display ad, or '' when AdSense or this place is not set up. */
 function tn_ad( $key ) {
 	$client = tn_ads_client();
-	$slot   = get_theme_mod( "tn_ads_slot_$key" );
+	$slot   = tn_ads_slot_id( get_theme_mod( "tn_ads_slot_$key" ) ); // also repairs values saved before this check existed
 	if ( ! $client || ! $slot ) {
 		return '';
 	}

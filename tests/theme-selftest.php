@@ -59,6 +59,11 @@ ok( 'ad: after 3rd paragraph', $P( 3 ) . 'AD' . $P( 2 ) === tn_after_paragraph( 
 ok( 'ad: short article untouched', $P( 4 ) === tn_after_paragraph( $P( 4 ), 'AD' ) );
 $tw = '<blockquote class="twitter-tweet"><p lang="tr">a</p><p>b</p></blockquote>';
 ok( 'ad: tweet paragraphs not counted', $P( 2 ) . $tw . '<p>x</p>AD' . $P( 2 ) === tn_after_paragraph( $P( 2 ) . $tw . $P( 3 ), 'AD' ) );
+// Ad unit IDs: whatever is pasted, the 10-digit unit ID comes out.
+ok( 'slot: plain id', '2818491480' === tn_ads_slot_id( '2818491480' ) );
+ok( 'slot: ids run together', '2818491480' === tn_ads_slot_id( '2385420824641602838542082464160282818491480' ) );
+ok( 'slot: whole ad code', '4828035162' === tn_ads_slot_id( '<ins class="adsbygoogle" data-ad-client="ca-pub-3854208246416028" data-ad-slot="4828035162"></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script>' ) );
+ok( 'slot: empty stays empty', '' === tn_ads_slot_id( '' ) );
 echo $fails ? "
 $fails FAILED
 " : "
