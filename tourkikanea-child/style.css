@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.6.1
+Version:     1.7.0
 Text Domain: tourkikanea
 */
 
@@ -208,10 +208,10 @@ a.tn-source:hover { color: var(--accent); }
 .tn-river h2 { font-size: 18px; }
 .tn-river article > div:only-child { grid-column: 1 / -1; } /* no image: text uses the full row */
 .tn-river .tn-excerpt { display: none; }
-.tn-pagination { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 6px; }
-.tn-pagination .page-numbers { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 12px; background: var(--paper-2); border-radius: var(--radius); font-size: 14px; }
-.tn-pagination .current { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
-.tn-pagination .dots { background: none; min-width: 0; padding: 0 4px; }
+.tn-pagination, .comments-pagination .nav-links { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 6px; }
+:is(.tn-pagination, .comments-pagination) .page-numbers { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 12px; background: var(--paper-2); border-radius: var(--radius); font-size: 14px; }
+:is(.tn-pagination, .comments-pagination) .current { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+:is(.tn-pagination, .comments-pagination) .dots { background: none; min-width: 0; padding: 0 4px; }
 
 /* ---------- Single article ---------- */
 .tn-article { max-width: 760px; min-width: 0; }
@@ -269,6 +269,11 @@ a.tn-source:hover { color: var(--accent); }
 .comment-list { list-style: none; padding: 0; }
 .comment-list .children { list-style: none; padding-left: 12px; }
 .comment-body { padding: 14px 0; overflow-wrap: anywhere; }
+.comment-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 6px; }
+.comment-content p { margin: 0 0 .6em; }
+.comment-reply-link { display: inline-block; padding: 6px 0; font-size: 14px; color: var(--accent); }
+.no-comments { color: var(--muted); }
+.comments-pagination { margin-bottom: 32px; }
 .comment-form :is(input[type="text"], input[type="email"], input[type="url"], textarea) {
 	width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; font-size: 16px;
 }
@@ -292,7 +297,12 @@ a.tn-source:hover { color: var(--accent); }
 
 /* ---------- Generic page / 404 ---------- */
 .tn-page { max-width: 760px; padding: 24px 0 48px; }
-.tn-page h1 { font-size: clamp(26px, 6vw, 40px); margin-bottom: 16px; }
+.tn-page h1, .tn-page-title { font-size: clamp(26px, 6vw, 40px); margin-bottom: 16px; }
+.tn-builder { margin-bottom: 48px; }
+/* get_search_form(): 404 and empty results */
+.tn-searchform { display: flex; gap: 8px; max-width: 460px; margin-top: 16px; }
+.tn-searchform input[type="search"] { flex: 1; min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; font: inherit; font-size: 16px; background: var(--paper-2); }
+.tn-searchform button { min-height: 44px; background: var(--ink); color: var(--on-ink); border: 0; padding: 10px 18px; border-radius: var(--radius); font: 600 15px var(--sans); cursor: pointer; }
 
 /* ---------- Wider screens ---------- */
 /* One reveal: stories rise in as they scroll into view (scroll-driven, no script; content shows where unsupported). */

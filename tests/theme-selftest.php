@@ -38,6 +38,21 @@ ok( 'seo: bare video url empty', '' === tn_seo_text( 'https://tourkikanea.gr/wp-
 ok( 'seo: entities decoded', '«Να» στήσουμε…' === tn_seo_text( '&laquo;Να&raquo; στήσουμε&#8230;' ) );
 $long = tn_seo_text( str_repeat( 'λέξη ', 60 ) );
 ok( 'seo: cut at a word under 157 chars', mb_strlen( $long ) <= 156 && '…' === mb_substr( $long, -1 ) && false === strpos( $long, 'λέξ…' ) );
+// Pages count as own views only when our page.php renders them and Elementor does not.
+function is_page() { return true; }
+function is_front_page() { return false; }
+function get_stylesheet_directory() { return 'C:\\wp\\themes/tourkikanea-child'; }
+function wp_normalize_path( $p ) { return str_replace( '\\', '/', $p ); }
+function get_queried_object_id() { return 1; }
+function get_post_meta() { return $GLOBALS['meta']; }
+$GLOBALS['meta'] = '';
+$GLOBALS['tn_template'] = 'C:/wp/themes/tourkikanea-child/page.php';
+ok( 'page: own view', tn_is_own_view() );
+$GLOBALS['meta'] = 'builder';
+ok( 'page: elementor-built is not', ! tn_is_own_view() );
+$GLOBALS['meta'] = '';
+$GLOBALS['tn_template'] = 'C:/wp/plugins/easy-bookmark/templates/easy_bookmark_listing.php';
+ok( 'page: plugin template is not', ! tn_is_own_view() );
 echo $fails ? "
 $fails FAILED
 " : "

@@ -18,7 +18,29 @@ add_action( 'after_setup_theme', function () {
 		'tn-primary' => 'Κεντρικό μενού (TourkikaNea)',
 		'tn-footer'  => 'Μενού υποσέλιδου (TourkikaNea)',
 	) );
+
+	// Parent (DNews) hooks this theme does not want. Priority 20: dnews_setup adds its excerpt filter at 10.
+	remove_action( 'customize_register', 'dnews_customizer_typography' );     // hardcoded Google API key, 15 s remote call per Customizer load
+	remove_action( 'wp_enqueue_scripts', 'dnews_dynamic_google_fonts' );      // Inter + Poppins from Google's servers
+	remove_action( 'wp_head', 'dnews_enqueue_fonts' );                        // inline font-family that would override this theme's fonts
+	remove_action( 'customize_register', 'dnews_sticky_customizer_settings' ); // parent-header sticky option + a tracking-code box that strips <script>
+	remove_action( 'wp_head', 'dnews_output_tracking_code_in_header' );
+	remove_filter( 'get_the_excerpt', 'dnews_change_excerpt' );               // cut every excerpt at its last "["
+	remove_action( 'admin_enqueue_scripts', 'dnews_custom_cmb2_scripts' );    // media library on every admin screen
 }, 20 );
+
+// Auto-excerpts end in "…" rather than " [&hellip;]" (the parent's filter used to strip that).
+add_filter( 'excerpt_more', function () {
+	return '…';
+} );
+
+/** The parent's admin CSS/JS only serve its image box on the post/page editor. */
+add_action( 'admin_enqueue_scripts', function ( $hook ) {
+	if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {
+		wp_dequeue_style( 'dnews-admin-style' );
+		wp_dequeue_script( 'dnews-admin-script' );
+	}
+}, 100 );
 
 add_action( 'widgets_init', function () {
 	register_sidebar( array(
@@ -31,8 +53,24 @@ add_action( 'widgets_init', function () {
 	) );
 } );
 
+/** True when the current page is built with Elementor (its layout comes from Elementor, not this theme). */
+function tn_is_elementor_page() {
+	return 'builder' === get_post_meta( get_queried_object_id(), '_elementor_edit_mode', true );
+}
+
+/** The template file WordPress will render, kept so asset choices can follow it. */
+add_filter( 'template_include', function ( $template ) {
+	$GLOBALS['tn_template'] = $template;
+	return $template;
+}, PHP_INT_MAX );
+
 /** Views rendered entirely by this child theme's templates. */
 function tn_is_own_view() {
+	if ( is_page() && ! is_front_page() ) {
+		// Only pages our page.php renders: not Elementor-built ones, nor plugin page templates (bookmarks list).
+		$tpl = isset( $GLOBALS['tn_template'] ) ? wp_normalize_path( $GLOBALS['tn_template'] ) : '';
+		return wp_normalize_path( get_stylesheet_directory() . '/page.php' ) === $tpl && ! tn_is_elementor_page();
+	}
 	return is_front_page() || is_home() || is_singular( 'post' ) || is_archive() || is_search() || is_404();
 }
 
@@ -43,13 +81,13 @@ function tn_is_own_view() {
  */
 add_action( 'wp_enqueue_scripts', function () {
 	wp_enqueue_style( 'tn-style', get_stylesheet_uri(), array(), wp_get_theme()->get( 'Version' ) );
+	wp_dequeue_style( 'dnews-style' ); // the parent's second copy of this same stylesheet
 
 	if ( ! tn_is_own_view() ) {
 		return;
 	}
-	// Parent assets, the parent's second copy of this stylesheet, and only the parent's Inter/Poppins font URL
-	// (other Google Fonts, e.g. ones Elementor loads for post content, stay).
-	$drop = array( '/themes/' . get_template() . '/', '/themes/' . get_stylesheet() . '/style.css', 'fonts.googleapis.com/css?family=Inter%3A300%2C400%2C500%2C600%2C700%2C800%7CPoppins' );
+	// Parent assets (its Inter/Poppins Google Fonts call is unhooked in after_setup_theme).
+	$drop = array( '/themes/' . get_template() . '/' );
 	foreach ( array( wp_styles(), wp_scripts() ) as $deps ) {
 		foreach ( $deps->queue as $handle ) {
 			if ( 'tn-style' === $handle ) {
@@ -381,6 +419,38 @@ add_action( 'wp_head', function () {
 		);
 	}
 }, 1 );
+
+/* ------------------------------------------------------------------ */
+/* One comment, in Greek (wp_list_comments callback, comments.php).    */
+/* The author's name is plain text: link spam gets no link out of it.  */
+/* ------------------------------------------------------------------ */
+
+function tn_comment( $comment, $args, $depth ) {
+	$dt = get_comment_date( DATE_ATOM, $comment );
+	?>
+	<li id="comment-<?php comment_ID(); ?>" <?php comment_class( empty( $args['has_children'] ) ? '' : 'parent', $comment ); ?>>
+		<article id="div-comment-<?php comment_ID(); ?>" class="comment-body">
+			<footer class="comment-meta">
+				<b class="fn"><?php echo esc_html( get_comment_author( $comment ) ); ?></b>
+				<a class="tn-meta" href="<?php echo esc_url( get_comment_link( $comment ) ); ?>"><time datetime="<?php echo esc_attr( $dt ); ?>"><?php echo esc_html( tn_greek_date( new DateTimeImmutable( $dt ), 'time' ) ); ?></time></a>
+			</footer>
+			<?php if ( '0' === (string) $comment->comment_approved ) : ?>
+				<p class="tn-meta">Το σχόλιό σας περιμένει έγκριση.</p>
+			<?php endif; ?>
+			<div class="comment-content"><?php comment_text( $comment ); ?></div>
+			<?php
+			comment_reply_link( array_merge( $args, array(
+				'depth'         => $depth,
+				'add_below'     => 'div-comment', // the reply form opens right under this comment
+				'reply_text'    => 'Απάντηση',
+				'reply_to_text' => 'Απάντηση σε %s',
+				'before'        => '<div class="reply">',
+				'after'         => '</div>',
+			) ) );
+			?>
+		</article>
+	<?php // </li> is closed by the walker.
+}
 
 /* ------------------------------------------------------------------ */
 /* Comment form: Greek labels, no placeholders, no Website field.      */
