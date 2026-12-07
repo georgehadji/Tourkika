@@ -29,6 +29,14 @@ add_action( 'after_setup_theme', function () {
 	remove_action( 'admin_enqueue_scripts', 'dnews_custom_cmb2_scripts' );    // media library on every admin screen
 }, 20 );
 
+// The DNews core plugin's "load more" endpoint is open to visitors and passes their posts_per_page straight to WP_Query:
+// posts_per_page=-1 renders all ~38k posts on an uncached admin-ajax request. Only its Elementor widgets call it,
+// and Elementor is not installed here. init runs before admin-ajax.php fires the handler.
+add_action( 'init', function () {
+	remove_action( 'wp_ajax_nopriv_back_load_more_post_ajax', 'back_load_more_post_ajax_call_back' );
+	remove_action( 'wp_ajax_back_load_more_post_ajax', 'back_load_more_post_ajax_call_back' );
+} );
+
 // Let editors link to Viber chats (viber://chat?number=…); WordPress strips unknown link schemes on save.
 add_filter( 'kses_allowed_protocols', function ( $protocols ) {
 	$protocols[] = 'viber';
