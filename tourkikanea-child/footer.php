@@ -64,6 +64,13 @@
 		var open = nav.classList.toggle('is-open');
 		btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 	});
+	// Escape closes the open menu and hands focus back to its button.
+	document.addEventListener('keydown', function (e) {
+		if (e.key !== 'Escape' || !nav.classList.contains('is-open')) return;
+		nav.classList.remove('is-open');
+		btn.setAttribute('aria-expanded', 'false');
+		btn.focus();
+	});
 })();
 // Dates under a day old read "πριν από 2 ώρες"; computed here so cached pages stay right.
 (function () {
@@ -81,9 +88,17 @@
 		theme.hidden = false;
 		sync();
 		theme.addEventListener('click', function () {
-			root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-			try { localStorage.setItem('tn-theme', root.dataset.theme); } catch (e) {}
-			sync();
+			var flip = function () {
+				root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+				try { localStorage.setItem('tn-theme', root.dataset.theme); } catch (e) {}
+				sync();
+			};
+			// Cross-fade the switch where the browser can; a hard cut otherwise or under reduced motion.
+			if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+				document.startViewTransition(flip);
+			} else {
+				flip();
+			}
 		});
 		// No saved choice yet: keep following the device setting.
 		matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
