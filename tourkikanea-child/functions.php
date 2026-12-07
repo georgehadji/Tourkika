@@ -69,10 +69,13 @@ add_action( 'wp_enqueue_scripts', function () {
 	foreach ( array( 'jquery', 'jquery-core', 'jquery-migrate' ) as $handle ) {
 		wp_scripts()->add_data( $handle, 'group', 1 );
 	}
-	// Block preset CSS (~10 KB inline) only matters where post content is rendered.
-	if ( ! is_singular() ) {
+	// Listings (the static front page included) render no post content and no bookmark button:
+	// drop block preset CSS (~10 KB inline) and the bookmark CSS/JS (17 KB render-blocking, plus jQuery).
+	if ( ! is_singular() || is_front_page() ) {
 		wp_dequeue_style( 'global-styles' );
 		wp_dequeue_style( 'classic-theme-styles' );
+		wp_dequeue_style( 'easy-bookmark-style' );
+		wp_dequeue_script( 'easy-bookmark-script' );
 	}
 }, 100 );
 
