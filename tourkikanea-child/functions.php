@@ -29,6 +29,12 @@ add_action( 'after_setup_theme', function () {
 	remove_action( 'admin_enqueue_scripts', 'dnews_custom_cmb2_scripts' );    // media library on every admin screen
 }, 20 );
 
+// Let editors link to Viber chats (viber://chat?number=…); WordPress strips unknown link schemes on save.
+add_filter( 'kses_allowed_protocols', function ( $protocols ) {
+	$protocols[] = 'viber';
+	return $protocols;
+} );
+
 // Auto-excerpts end in "…" rather than " [&hellip;]" (the parent's filter used to strip that).
 add_filter( 'excerpt_more', function () {
 	return '…';
