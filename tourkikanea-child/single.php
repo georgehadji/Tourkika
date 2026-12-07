@@ -58,8 +58,8 @@ get_header();
 				</div>
 
 				<nav class="tn-postnav" aria-label="Άλλα άρθρα">
-					<div class="prev"><?php previous_post_link( '%link', '<small>← Προηγούμενο</small>%title' ); ?></div>
-					<div class="next"><?php next_post_link( '%link', '<small>Επόμενο →</small>%title' ); ?></div>
+					<div class="prev"><?php previous_post_link( '%link', '<small>Προηγούμενο</small>%title' ); ?></div>
+					<div class="next"><?php next_post_link( '%link', '<small>Επόμενο</small>%title' ); ?></div>
 				</nav>
 			</article>
 

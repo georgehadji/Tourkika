@@ -54,8 +54,8 @@ if ( is_search() ) {
 				<?php
 				echo paginate_links( array( // phpcs:ignore WordPress.Security.EscapeOutput
 					'mid_size'  => 1,
-					'prev_text' => '← Νεότερα',
-					'next_text' => 'Παλαιότερα →',
+					'prev_text' => 'Νεότερα',
+					'next_text' => 'Παλαιότερα',
 				) );
 				?>
 			</div>

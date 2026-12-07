@@ -274,7 +274,7 @@ function tn_thumb( $post_id = null, $size = 'medium_large', $link = true, $eager
 	$class = 'tn-thumb';
 	if ( tn_has_video( $post_id ) ) {
 		$class .= ' tn-thumb--video';
-		$img   .= '<span class="tn-play">▶ Βίντεο</span>';
+		$img   .= '<span class="tn-play">▶︎ Βίντεο</span>';
 	} elseif ( '' === $img ) {
 		return;
 	}

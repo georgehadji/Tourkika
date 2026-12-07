@@ -1,8 +1,13 @@
+/* Hallmark · shape: news front, lead story beside a time-stamped wire · genre: editorial · theme: project system (TourkikaNea tokens, Literata) · hero: lead story + wire · nav: sticky section bar · footer: mast · posture: restrained · v2.0.0 */
+/* Hallmark · pre-emit critique: P3 H4 E4 S4 R4 V3 · weakest: P, a conventional news grid; the source line, the publish-time wire and the Turkish headline make it this site's */
+/* Hallmark · waive 24b · 2px steps (6, 10, 14, 18, 22) across lists, cards and forms · they set news density checked at 375, 768 and 1280; rounding reflows every list */
+/* Hallmark · dismissed 3 · the left rule marks quoted statements in translated articles, the site's commonest block */
+/* Hallmark · dismissed 41 · the footer is meant to sit on the ink colour */
 /*
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.4.1
+Version:     1.4.2
 Text Domain: tourkikanea
 */
 
@@ -33,13 +38,16 @@ Text Domain: tourkikanea
 	--wrap: 1200px;
 	--gap: clamp(16px, 2.5vw, 28px);
 	--radius: 4px;
-	--on-ink: #fff;             /* text on dark backgrounds */
+	--on-ink: #f7f6f2;             /* text on dark backgrounds */
 	--source: #2f5d6e;          /* blue-grey: who published the story */
 	--footer-bg: var(--ink);
-	--footer-head: #fff;
+	--footer-head: #f7f6f2;
 	--footer-text: #c9ccd1;
 	--footer-muted: #8b9099;
 	--footer-line: #2c3139;
+	--video-frame: #1d2127;     /* frame behind video posts with no image, both modes */
+	--scrim: rgb(10 12 16 / .72);
+	--on-scrim: #f7f6f2;
 	color-scheme: light;
 	accent-color: var(--accent); /* checkboxes and radios in the theme red */
 }
@@ -64,6 +72,7 @@ Text Domain: tourkikanea
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+html, body { overflow-x: clip; }
 body {
 	margin: 0;
 	background: var(--paper);
@@ -76,7 +85,7 @@ img, video, iframe { max-width: 100%; height: auto; }
 a { color: inherit; text-decoration: none; }
 a:hover { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-weight: 700; letter-spacing: -.01em; overflow-wrap: break-word; hyphens: auto; text-wrap: balance; }
+h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-weight: 700; letter-spacing: -.01em; overflow-wrap: break-word; min-width: 0; hyphens: auto; text-wrap: balance; }
 .screen-reader-text {
 	position: absolute !important; width: 1px; height: 1px; overflow: hidden;
 	clip-path: inset(50%); white-space: nowrap;
@@ -136,10 +145,10 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 a.tn-source:hover { color: var(--accent); }
 .tn-thumb { display: block; position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--paper-2); border-radius: var(--radius); }
 /* video posts: badge on the image, or a dark frame when there is no image */
-.tn-thumb--video { background: #1d2127; }
+.tn-thumb--video { background: var(--video-frame); }
 .tn-play {
 	position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: var(--radius);
-	background: rgb(0 0 0 / .72); color: #fff; font: 600 12px/1.4 var(--sans);
+	background: var(--scrim); color: var(--on-scrim); font: 600 12px/1.4 var(--sans);
 }
 .tn-thumb--video:not(:has(img)) .tn-play { inset: 50% auto auto 50%; translate: -50% -50%; font-size: 14px; padding: 6px 12px; }
 .tn-thumb img { width: 100%; height: 100%; object-fit: cover; }
@@ -283,10 +292,8 @@ a.tn-source:hover { color: var(--accent); }
 .tn-page h1 { font-size: clamp(26px, 6vw, 40px); margin-bottom: 16px; }
 
 /* ---------- Wider screens ---------- */
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-	.tn-thumb img { transition: transform .3s ease; }
-	a.tn-thumb:hover img { transform: scale(1.03); }
-}
+/* pressed state for links and buttons; images stay still, the headline colour gives hover feedback */
+:is(a, button):active { opacity: .72; }
 @media (min-width: 481px) {
 	.tn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -334,7 +341,7 @@ a.tn-source:hover { color: var(--accent); }
 		display: flex; flex: 1; flex-direction: row; flex-wrap: nowrap; order: 0; max-height: none;
 		overflow-x: auto; overflow-y: visible; scrollbar-width: none;
 		/* fade the right edge so hidden items read as scrollable */
-		mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+		mask-image: linear-gradient(to right, var(--ink) calc(100% - 24px), transparent); /* only the alpha counts */
 	}
 	.tn-menu::-webkit-scrollbar { display: none; }
 	.tn-menu a { padding: 13px 12px; border-top: 0; font-size: 15px; white-space: nowrap; }
@@ -342,6 +349,7 @@ a.tn-source:hover { color: var(--accent); }
 	.tn-search { flex: none; }
 	.tn-search input[type="search"] { width: 170px; font-size: 14px; }
 	.tn-lead { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+	.tn-lead-main .tn-thumb { aspect-ratio: 2 / 1; } /* lead headline stays above the fold at 1280 x 800 */
 	.tn-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 	.tn-layout { grid-template-columns: minmax(0, 1fr) 300px; padding: 28px 0 48px; }
 	.tn-sidebar { border-top: 0; padding-top: 0; }
