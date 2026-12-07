@@ -65,6 +65,15 @@ add_action( 'wp_enqueue_scripts', function () {
 			}
 		}
 	}
+	// Speed: nothing on these views needs jQuery before first paint (the bookmark script is deferred), so print it in the footer.
+	foreach ( array( 'jquery', 'jquery-core', 'jquery-migrate' ) as $handle ) {
+		wp_scripts()->add_data( $handle, 'group', 1 );
+	}
+	// Block preset CSS (~10 KB inline) only matters where post content is rendered.
+	if ( ! is_singular() ) {
+		wp_dequeue_style( 'global-styles' );
+		wp_dequeue_style( 'classic-theme-styles' );
+	}
 }, 100 );
 
 /**
@@ -179,6 +188,9 @@ function tn_thumb( $post_id = null, $size = 'medium_large', $link = true, $eager
 	if ( $eager ) {
 		$attrs['loading']       = 'eager';
 		$attrs['fetchpriority'] = 'high';
+		$attrs['sizes']         = '(min-width: 1025px) 760px, (min-width: 761px) 60vw, 100vw';
+	} else {
+		$attrs['loading'] = 'lazy'; // WordPress then adds sizes="auto", so phones fetch the small file.
 	}
 	if ( has_post_thumbnail( $post_id ) ) {
 		$img = get_the_post_thumbnail( $post_id, $size, $attrs );
