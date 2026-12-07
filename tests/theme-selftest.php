@@ -53,6 +53,12 @@ ok( 'page: elementor-built is not', ! tn_is_own_view() );
 $GLOBALS['meta'] = '';
 $GLOBALS['tn_template'] = 'C:/wp/plugins/easy-bookmark/templates/easy_bookmark_listing.php';
 ok( 'page: plugin template is not', ! tn_is_own_view() );
+// In-article ad: after the 3rd top-level paragraph, never inside an embedded tweet, never in short articles.
+$P = function ( $n ) { return str_repeat( '<p>x</p>', $n ); };
+ok( 'ad: after 3rd paragraph', $P( 3 ) . 'AD' . $P( 2 ) === tn_after_paragraph( $P( 5 ), 'AD' ) );
+ok( 'ad: short article untouched', $P( 4 ) === tn_after_paragraph( $P( 4 ), 'AD' ) );
+$tw = '<blockquote class="twitter-tweet"><p lang="tr">a</p><p>b</p></blockquote>';
+ok( 'ad: tweet paragraphs not counted', $P( 2 ) . $tw . '<p>x</p>AD' . $P( 2 ) === tn_after_paragraph( $P( 2 ) . $tw . $P( 3 ), 'AD' ) );
 echo $fails ? "
 $fails FAILED
 " : "

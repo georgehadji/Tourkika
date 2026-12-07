@@ -67,6 +67,7 @@ get_header();
 			</article>
 
 			<?php
+			echo tn_ad( 'after' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in tn_ad()
 			$tn_cat = tn_primary_cat();
 			if ( $tn_cat ) :
 				$tn_rel = tn_query( array( 'cat' => $tn_cat->term_id, 'posts_per_page' => 3, 'post__not_in' => array( get_the_ID() ) ) );

@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.7.3
+Version:     1.8.0
 Text Domain: tourkikanea
 */
 
@@ -247,6 +247,11 @@ a.tn-source:hover { color: var(--accent); }
 .tn-share :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; font: 600 14px var(--sans); color: inherit; background: var(--paper); padding: 0 14px; border: 0; border-radius: var(--radius); cursor: pointer; }
 .tn-share .tn-share-native { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
 .tn-share .tn-share-native[hidden] { display: none; }
+/* Ads: room reserved so the text does not jump when the ad arrives; an unfilled slot folds away. */
+.tn-ad { margin: 32px 0; min-height: 300px; }
+.tn-ad-label { margin: 0 0 6px; font: 13px var(--sans); color: var(--muted); }
+.tn-ad:has(ins[data-ad-status="unfilled"]) { display: none; }
+.tn-sidebar .tn-ad { margin: 0 0 var(--gap); }
 .tn-related { margin-top: 36px; }
 .tn-postnav { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 8px; font-size: 15px; }
 .tn-postnav .next { text-align: left; }
@@ -292,7 +297,7 @@ a.tn-source:hover { color: var(--accent); }
 .tn-footer-bottom { padding: 16px 0 24px; font-size: 13px; color: var(--footer-muted); }
 .tn-footer-legal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 20px; }
 .tn-footer-legal nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
-.tn-footer-legal a { display: inline-block; padding: 12px 0; text-decoration: underline; text-underline-offset: 2px; } /* ~44px tap height */
+.tn-footer-legal :is(a, button) { display: inline-block; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 12px 0; text-decoration: underline; text-underline-offset: 2px; } /* ~44px tap height */
 
 /* ---------- Rendering ---------- */
 /* Off-screen blocks are laid out only when they scroll near; "auto" remembers their real height after that. */

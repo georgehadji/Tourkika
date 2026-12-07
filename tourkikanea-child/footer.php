@@ -40,12 +40,15 @@
 				'Πολιτική απορρήτου' => get_privacy_policy_url(),
 				'Όροι χρήσης'        => ( $tn_terms = get_page_by_path( 'oroi-xrisis' ) ) ? get_permalink( $tn_terms ) : '',
 			) );
-			if ( $tn_legal ) :
+			if ( $tn_legal || tn_ads_client() ) :
 				?>
 				<nav aria-label="Νομικά">
 					<?php foreach ( $tn_legal as $tn_label => $tn_url ) : ?>
 						<a href="<?php echo esc_url( $tn_url ); ?>"><?php echo esc_html( $tn_label ); ?></a>
 					<?php endforeach; ?>
+					<?php if ( tn_ads_client() ) : // reopens Google's consent message, so visitors can change their choice ?>
+						<button class="tn-consent" type="button">Ρυθμίσεις απορρήτου</button>
+					<?php endif; ?>
 				</nav>
 			<?php endif; ?>
 		</div>
@@ -85,6 +88,14 @@
 		matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
 			var saved; try { saved = localStorage.getItem('tn-theme'); } catch (err) {}
 			if (!saved) { root.dataset.theme = e.matches ? 'dark' : 'light'; sync(); }
+		});
+	}
+	var consent = document.querySelector('.tn-consent');
+	if (consent) {
+		consent.addEventListener('click', function () {
+			window.googlefc = window.googlefc || {};
+			googlefc.callbackQueue = googlefc.callbackQueue || [];
+			googlefc.callbackQueue.push(function () { googlefc.showRevocationMessage(); });
 		});
 	}
 	var share = document.querySelector('.tn-share-native');

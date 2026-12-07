@@ -756,3 +756,105 @@ add_filter( 'document_title_parts', function ( $parts ) {
 	}
 	return $parts;
 } );
+
+/* ------------------------------------------------------------------ */
+/* Google AdSense: IDs in Customizer → Διαφημίσεις (AdSense).           */
+/* Nothing loads until the publisher ID is filled in. The consent     */
+/* message for EU visitors comes from AdSense (Privacy & messaging).  */
+/* ------------------------------------------------------------------ */
+
+/** Ad places and their Customizer labels. */
+const TN_AD_SLOTS = array(
+	'article' => 'Μέσα στο άρθρο (μετά την 3η παράγραφο)',
+	'after'   => 'Κάτω από το άρθρο',
+	'sidebar' => 'Πλαϊνή στήλη',
+);
+
+/** "ca-pub-…" from whatever the editor pasted (pub-…, ca-pub-…, the whole ads.txt line), or ''. */
+function tn_ads_client() {
+	return preg_match( '/pub-(\d{10,20})/', (string) get_theme_mod( 'tn_ads_client' ), $m ) ? 'ca-pub-' . $m[1] : '';
+}
+
+add_action( 'customize_register', function ( $wp_customize ) {
+	$wp_customize->add_section( 'tn_ads', array(
+		'title'       => 'Διαφημίσεις (AdSense)',
+		'description' => 'Από το AdSense: Λογαριασμός → Πληροφορίες λογαριασμού (αναγνωριστικό εκδότη) και Διαφημίσεις → Ανά μονάδα διαφήμισης (αναγνωριστικό μονάδας). Κενό πεδίο: δεν εμφανίζεται διαφήμιση εκεί.',
+		'priority'    => 160,
+	) );
+	$wp_customize->add_setting( 'tn_ads_client', array( 'sanitize_callback' => function ( $v ) {
+		return preg_match( '/pub-(\d{10,20})/', $v, $m ) ? 'ca-pub-' . $m[1] : '';
+	} ) );
+	$wp_customize->add_control( 'tn_ads_client', array( 'section' => 'tn_ads', 'label' => 'Αναγνωριστικό εκδότη (ca-pub-…)' ) );
+	foreach ( TN_AD_SLOTS as $key => $label ) {
+		$wp_customize->add_setting( "tn_ads_slot_$key", array( 'sanitize_callback' => function ( $v ) {
+			return preg_replace( '/\D/', '', $v );
+		} ) );
+		$wp_customize->add_control( "tn_ads_slot_$key", array( 'section' => 'tn_ads', 'label' => $label ) );
+	}
+} );
+
+/** One responsive display ad, or '' when AdSense or this place is not set up. */
+function tn_ad( $key ) {
+	$client = tn_ads_client();
+	$slot   = get_theme_mod( "tn_ads_slot_$key" );
+	if ( ! $client || ! $slot ) {
+		return '';
+	}
+	return sprintf(
+		'<aside class="tn-ad tn-ad-%1$s" aria-label="Διαφήμιση"><p class="tn-ad-label">Διαφήμιση</p><ins class="adsbygoogle" style="display:block" data-ad-client="%2$s" data-ad-slot="%3$s" data-ad-format="auto" data-full-width-responsive="true"></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script></aside>',
+		esc_attr( $key ),
+		esc_attr( $client ),
+		esc_attr( $slot )
+	);
+}
+
+add_action( 'wp_head', function () {
+	$client = tn_ads_client();
+	if ( $client && ! is_customize_preview() ) {
+		printf( '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=%s" crossorigin="anonymous"></script>' . "\n", esc_attr( $client ) );
+	}
+}, 5 );
+
+/**
+ * Put $insert after the $n-th paragraph of the article body, counting only top-level ones:
+ * a paragraph inside an embedded tweet, quote, list or table is never split. Short articles are left alone.
+ */
+function tn_after_paragraph( $html, $insert, $n = 3 ) {
+	preg_match_all( '#<(/?)(blockquote|div|figure|table|ul|ol|iframe)\b[^>]*>|</p>#i', $html, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+	$depth = 0;
+	$seen  = 0;
+	$at    = null;
+	foreach ( $m as $tag ) {
+		if ( '</p>' === strtolower( $tag[0][0] ) ) {
+			if ( 0 === $depth && ++$seen === $n ) {
+				$at = $tag[0][1] + 4;
+			}
+		} else {
+			$depth = max( 0, $depth + ( '/' === $tag[1][0] ? -1 : 1 ) );
+		}
+	}
+	// Needs at least two more paragraphs below the ad, so it never sits at the very end.
+	return null !== $at && $seen >= $n + 2 ? substr( $html, 0, $at ) . $insert . substr( $html, $at ) : $html;
+}
+
+add_filter( 'the_content', function ( $html ) {
+	if ( is_singular( 'post' ) && in_the_loop() && is_main_query() ) {
+		$ad = tn_ad( 'article' );
+		if ( $ad ) {
+			$html = tn_after_paragraph( $html, $ad );
+		}
+	}
+	return $html;
+}, 30 );
+
+// ads.txt at the site root, written from the publisher ID (a real ads.txt file on the server takes precedence).
+add_action( 'template_redirect', function () {
+	$path = wp_parse_url( home_url( '/ads.txt' ), PHP_URL_PATH );
+	if ( strtok( $_SERVER['REQUEST_URI'] ?? '', '?' ) !== $path || ! tn_ads_client() ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		return;
+	}
+	status_header( 200 );
+	header( 'Content-Type: text/plain; charset=utf-8' );
+	echo 'google.com, ' . esc_html( substr( tn_ads_client(), 3 ) ) . ", DIRECT, f08c47fec0942fa0\n";
+	exit;
+}, 0 );

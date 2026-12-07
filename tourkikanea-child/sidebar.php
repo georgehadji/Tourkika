@@ -13,5 +13,6 @@
 			?>
 		</ol>
 	</section>
+	<?php echo tn_ad( 'sidebar' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in tn_ad() ?>
 	<?php dynamic_sidebar( 'tn-sidebar' ); ?>
 </aside>
