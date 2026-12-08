@@ -57,6 +57,7 @@
 			</form>
 		</div>
 	</nav>
+	<?php tn_breaking_bar(); ?>
 </header>
 
 <main id="tn-main">

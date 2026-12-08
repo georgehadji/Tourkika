@@ -20,6 +20,7 @@ if ( is_search() ) {
 ?>
 <div class="tn-wrap">
 	<header class="tn-archive-head">
+		<?php tn_breadcrumb_nav(); ?>
 		<h1><?php echo esc_html( $tn_title ); ?></h1>
 		<?php if ( $tn_desc ) : ?>
 			<p><?php echo esc_html( $tn_desc ); ?></p>

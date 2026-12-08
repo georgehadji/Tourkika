@@ -6,6 +6,7 @@
 		<div>
 			<div class="tn-logo"><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><img src="<?php echo esc_url( get_stylesheet_directory_uri() . '/images/logo-dark.png' ); ?>" width="327" height="40" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" loading="lazy"></a></div>
 			<p><?php bloginfo( 'description' ); ?></p>
+			<?php tn_follow_block(); ?>
 			<?php
 			wp_nav_menu( array(
 				'theme_location' => 'tn-footer',
@@ -38,6 +39,7 @@
 			// Privacy page: the one chosen in Settings → Privacy. Contact and terms: found by their addresses.
 			$tn_legal = array_filter( array(
 				'Επικοινωνία'        => tn_page_url( 'contact' ),
+				'Δεοντολογία'        => tn_page_url( 'deontologia' ),
 				'Πολιτική απορρήτου' => get_privacy_policy_url(),
 				'Όροι χρήσης'        => tn_page_url( 'oroi-xrisis' ),
 			) );
@@ -114,6 +116,9 @@
 			googlefc.callbackQueue.push(function () { googlefc.showRevocationMessage(); });
 		});
 	}
+	// Most read: one count per article view (no cookie; the server keeps only the number).
+	var read = document.querySelector('[data-tn-view]');
+	if (read && navigator.sendBeacon) navigator.sendBeacon(read.dataset.tnView);
 	var share = document.querySelector('.tn-share-native');
 	if (share && navigator.share) {
 		share.hidden = false;

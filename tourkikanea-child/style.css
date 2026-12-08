@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.13.1
+Version:     1.14.0
 Text Domain: tourkikanea
 */
 
@@ -33,6 +33,7 @@ Text Domain: tourkikanea
 	--paper: #ffffff;
 	--paper-2: #f5f5f3;
 	--accent: #b3121f;          /* news red */
+	--on-accent: #ffffff;       /* text on the red breaking-news bar */
 	--serif: "Literata", "Literata Fallback", Georgia, "Noto Serif", "Times New Roman", serif;
 	--sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
 	--wrap: 1200px;
@@ -61,6 +62,7 @@ Text Domain: tourkikanea
 	--paper: #15171b;
 	--paper-2: #1f2228;
 	--accent: #f0646b;
+	--on-accent: #15171b;
 	--on-ink: #15171b;
 	--source: #8fbccb;
 	--footer-bg: #0e1013;
@@ -286,6 +288,44 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 	min-height: 44px; background: var(--ink); color: var(--on-ink); border: 0; padding: 10px 18px; border-radius: var(--radius); font: 600 15px var(--sans); cursor: pointer;
 }
 
+/* ---------- News features ---------- */
+/* trail above the headline: Αρχική / Κατηγορία (the last link is the section, in red) */
+.tn-crumbs ol { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; font-size: 14px; }
+.tn-crumbs li + li::before { content: "/" / ""; margin: 0 8px; color: var(--muted); }
+.tn-crumbs a { color: var(--muted); }
+.tn-crumbs li:last-child a { color: var(--accent); font-weight: 600; }
+/* breaking news: a red bar under the menu */
+.tn-breaking { background: var(--accent); color: var(--on-accent); }
+.tn-breaking .tn-wrap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding-block: 10px; }
+.tn-breaking strong { font: 700 14px var(--sans); }
+.tn-breaking a { font: 700 17px/1.3 var(--serif); text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: 3px; }
+@media (hover: hover) { .tn-breaking a:hover { color: inherit; text-decoration-thickness: 2px; } }
+/* «Διαβάστε επίσης» inside the article */
+.tn-readalso { margin: 1.6em 0; padding: 14px 0; border-block: 1px solid var(--line); font-family: var(--sans); }
+.tn-readalso p { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
+.tn-readalso span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-bottom: 2px; }
+.tn-content .tn-readalso a { color: var(--ink); text-decoration: none; }
+@media (hover: hover) { .tn-content .tn-readalso a:hover { color: var(--accent); } }
+/* follow: Google favorites first (filled), then the channels */
+.tn-follow { margin: 0 0 28px; }
+.tn-follow p { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.tn-follow ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.tn-follow a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius); font: 600 14px var(--sans); }
+.tn-follow .tn-follow-google a { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+@media (hover: hover) { .tn-follow .tn-follow-google a:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); } }
+.tn-footer .tn-follow { margin: 20px 0 0; }
+.tn-footer .tn-follow p { color: var(--footer-head); }
+.tn-footer .tn-follow a { border-color: var(--footer-line); }
+.tn-footer .tn-follow .tn-follow-google a { background: var(--footer-head); color: var(--footer-bg); border-color: var(--footer-head); }
+/* live coverage: a red label in the meta row; each timed update opens under a rule */
+.tn-live-badge { font: 700 13px var(--sans); color: var(--accent); }
+.tn-live .tn-content :is(h2, h3, h4) { padding-top: 16px; border-top: 1px solid var(--line); }
+/* most read: the rank in red beside each headline */
+.tn-popular { counter-reset: tn-rank; }
+.tn-popular li { counter-increment: tn-rank; display: grid; grid-template-columns: 30px minmax(0, 1fr); }
+.tn-popular li::before { content: counter(tn-rank); grid-row: span 2; font: 700 22px/1.1 var(--serif); color: var(--accent); }
+.tn-popular li > * { grid-column: 2; }
+
 /* ---------- Footer ---------- */
 .tn-footer { background: var(--footer-bg); color: var(--footer-text); margin-top: 40px; font-size: 14px; padding-bottom: env(safe-area-inset-bottom); }
 @media (hover: hover) { .tn-footer a:hover { color: var(--footer-head); } }
@@ -329,7 +369,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 :is(.tn-card, .tn-wire, .tn-list, .tn-river) :is(h2, h3) { letter-spacing: 0; }
 /* fingers need 44px: top bar links, the theme button and tags grow on touch screens only */
 @media (pointer: coarse) {
-	.tn-topbar a, .tn-tags a { display: inline-flex; align-items: center; min-height: 44px; }
+	.tn-topbar a, .tn-tags a, .tn-crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
 	.tn-theme { min-height: 44px; }
 }
 /* higher contrast setting: darker secondary text and lines */
@@ -469,4 +509,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 	.tn-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 	.tn-layout { grid-template-columns: minmax(0, 1fr) 300px; padding-block: 28px 48px; }
 	.tn-sidebar { border-top: 0; padding-top: 0; }
+	/* the sidebar ad is the column's last block: it stays in view under the sticky menu while the article scrolls */
+	.tn-sidebar .tn-ad-sidebar { position: sticky; top: 64px; }
+	.admin-bar .tn-sidebar .tn-ad-sidebar { top: 96px; }
 }

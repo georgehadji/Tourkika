@@ -65,6 +65,28 @@ $tn_top = tn_query( array( 'posts_per_page' => 7 ) );
 		<?php
 	endif;
 
+	/* Most read this week (shown once at least three stories have been read). */
+	$tn_pop = tn_popular_query( 4, $tn_seen );
+	if ( $tn_pop ) :
+		?>
+		<section class="tn-section">
+			<div class="tn-section-head">
+				<h2 class="tn-section-title">Δημοφιλή της εβδομάδας</h2>
+			</div>
+			<div class="tn-grid">
+				<?php
+				while ( $tn_pop->have_posts() ) :
+					$tn_pop->the_post();
+					$tn_seen[] = get_the_ID();
+					tn_card();
+				endwhile;
+				wp_reset_postdata();
+				?>
+			</div>
+		</section>
+		<?php
+	endif;
+
 	/* Category sections, two per row: lead card + headline list each. */
 	$tn_cats = array_values( array_filter( array_map( 'get_category', TN_HOME_SECTIONS ), function ( $c ) {
 		return $c instanceof WP_Term;

@@ -9,21 +9,30 @@ get_header();
 			the_post();
 			$tn_url   = rawurlencode( get_permalink() );
 			$tn_title = rawurlencode( get_the_title() );
+			$tn_live  = (string) get_post_meta( get_the_ID(), 'tn_live', true );
 			?>
-			<article id="post-<?php the_ID(); ?>" <?php post_class( 'tn-article' ); ?>>
+			<article id="post-<?php the_ID(); ?>" <?php post_class( 'live' === $tn_live || 'ended' === $tn_live ? 'tn-article tn-live' : 'tn-article' ); ?> data-tn-view="<?php echo esc_url( rest_url( 'tn/v1/view/' . get_the_ID() ) ); ?>">
 				<header class="tn-article-head">
+					<?php tn_breadcrumb_nav(); ?>
 					<h1><?php the_title(); ?></h1>
 					<?php $tn_orig = get_post_meta( get_the_ID(), 'tn_original_title', true ); ?>
 					<?php if ( $tn_orig ) : ?>
 						<p class="tn-orig" lang="tr"><?php echo esc_html( $tn_orig ); ?></p>
 					<?php endif; ?>
 					<div class="tn-meta-row">
-						<?php tn_meta( 'time', 'span' ); ?>
+						<?php if ( 'live' === $tn_live ) : ?>
+							<span class="tn-live-badge">Ζωντανή ενημέρωση</span>
+						<?php elseif ( 'ended' === $tn_live ) : ?>
+							<span class="tn-meta">Η ζωντανή ενημέρωση ολοκληρώθηκε</span>
+						<?php endif; ?>
+						<?php tn_meta( 'time', 'span', ! tn_primary_cat() ); // the trail above the headline already names the category ?>
 						<?php
+						// Edited 15 minutes or more after publishing: say when, as news sites do.
 						$tn_mod = get_post_datetime( null, 'modified' );
-						if ( $tn_mod && $tn_mod->format( 'Ymd' ) !== get_the_date( 'Ymd' ) ) :
+						$tn_pub = get_post_datetime();
+						if ( $tn_mod && $tn_pub && $tn_mod->getTimestamp() - $tn_pub->getTimestamp() >= 15 * MINUTE_IN_SECONDS ) :
 							?>
-							<span class="tn-meta">Ενημερώθηκε: <?php echo esc_html( tn_greek_date( $tn_mod ) ); ?></span>
+							<span class="tn-meta">Ενημερώθηκε <time datetime="<?php echo esc_attr( $tn_mod->format( 'c' ) ); ?>" data-rel><?php echo esc_html( tn_greek_date( $tn_mod, 'time' ) ); ?></time></span>
 						<?php endif; ?>
 					</div>
 				</header>
@@ -60,6 +69,8 @@ get_header();
 					<a href="mailto:?subject=<?php echo $tn_title; ?>&amp;body=<?php echo $tn_url; // phpcs:ignore ?>">Email</a>
 				</div>
 
+				<?php tn_follow_block(); ?>
+
 				<nav class="tn-postnav" aria-label="Άλλα άρθρα">
 					<div class="prev"><?php previous_post_link( '%link', '<small>Προηγούμενο</small>%title' ); ?></div>
 					<div class="next"><?php next_post_link( '%link', '<small>Επόμενο</small>%title' ); ?></div>
@@ -69,8 +80,9 @@ get_header();
 			<?php
 			echo tn_ad( 'after' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in tn_ad()
 			$tn_cat = tn_primary_cat();
-			if ( $tn_cat ) :
-				$tn_rel = tn_query( array( 'cat' => $tn_cat->term_id, 'posts_per_page' => 3, 'post__not_in' => array( get_the_ID() ) ) );
+			$tn_ids = tn_related_ids( get_the_ID() ); // the same three the in-article «Διαβάστε επίσης» leaves out
+			if ( $tn_cat && $tn_ids ) :
+				$tn_rel = tn_query( array( 'post__in' => $tn_ids, 'orderby' => 'post__in', 'posts_per_page' => 3 ) );
 				if ( $tn_rel->have_posts() ) :
 					?>
 					<section class="tn-related">

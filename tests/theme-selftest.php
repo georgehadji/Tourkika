@@ -72,6 +72,22 @@ $GLOBALS['content'] = '<p>https://www.youtube.com/watch?v=abc</p>';
 ok( 'video: youtube has no file', '' === tn_video_file( (object) array( 'ID' => 1, 'post_content' => $GLOBALS['content'] ) ) );
 $GLOBALS['content'] = '<p>κείμενο χωρίς βίντεο</p>';
 ok( 'video: none', '' === tn_video_file( (object) array( 'ID' => 1, 'post_content' => $GLOBALS['content'] ) ) );
+// Asides (the in-article «Διαβάστε επίσης») are not paragraphs: the ad still lands after the 3rd real one.
+$also = '<aside class="tn-readalso"><p><span>Διαβάστε επίσης</span><a href="#">x</a></p></aside>';
+ok( 'ad: aside not counted', $P( 2 ) . $also . '<p>x</p>AD' . $P( 2 ) === tn_after_paragraph( $P( 2 ) . $also . $P( 3 ), 'AD' ) );
+// Live updates: timed headings only, dated on the start day or the next when earlier than the start.
+$start = new DateTimeImmutable( '2026-12-07 22:10:00' );
+$live  = tn_live_updates( '<h3>23:45 Νέα δήλωση</h3><p>κείμενο</p><h3>00:20 – Μετά τα μεσάνυχτα</h3><h2>Ιστορικό</h2><h4><strong>22.30</strong>: Πρώτη αντίδραση</h4><h3>12.000 πρόσφυγες</h3>', $start );
+ok( 'live: three updates', 3 === count( $live ) );
+ok( 'live: same day', '2026-12-07T23:45' === $live[0]['time']->format( 'Y-m-d\TH:i' ) && 'Νέα δήλωση' === $live[0]['headline'] );
+ok( 'live: after midnight is next day', '2026-12-08T00:20' === $live[1]['time']->format( 'Y-m-d\TH:i' ) && 'Μετά τα μεσάνυχτα' === $live[1]['headline'] );
+ok( 'live: dot time inside markup', '2026-12-07T22:30' === $live[2]['time']->format( 'Y-m-d\TH:i' ) && 'Πρώτη αντίδραση' === $live[2]['headline'] );
+$back = tn_live_updates( '<h3>11:05 Άνοιγμα</h3>', new DateTimeImmutable( '2026-12-08 12:52:00' ), new DateTimeImmutable( '2026-12-08 13:30:00' ) );
+ok( 'live: earlier event added later stays that day', '2026-12-08T11:05' === $back[0]['time']->format( 'Y-m-d\TH:i' ) );
+$next = tn_live_updates( '<h3>01:10 Νύχτα</h3>', new DateTimeImmutable( '2026-12-07 22:10:00' ), new DateTimeImmutable( '2026-12-08 01:30:00' ) );
+ok( 'live: past midnight with a later edit is next day', '2026-12-08T01:10' === $next[0]['time']->format( 'Y-m-d\TH:i' ) );
+// Most read: counts summed across days, highest first.
+ok( 'views: ranked across days', array( 7, 3, 9 ) === tn_rank_views( array( array( 3 => 2, 7 => 1 ), array( 7 => 5, 9 => 1 ), array() ) ) );
 echo $fails ? "
 $fails FAILED
 " : "

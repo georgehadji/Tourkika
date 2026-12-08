@@ -14,6 +14,10 @@ add_action( 'after_setup_theme', function () {
 	add_theme_support( 'title-tag' );
 	add_theme_support( 'post-thumbnails' );
 	add_theme_support( 'html5', array( 'search-form', 'comment-form', 'comment-list', 'gallery', 'caption', 'style', 'script' ) );
+	// The three crops Google asks for in article markup (Discover shows large images from 1200px wide). New uploads only.
+	add_image_size( 'tn-16x9', 1200, 675, true );
+	add_image_size( 'tn-4x3', 1200, 900, true );
+	add_image_size( 'tn-1x1', 1200, 1200, true );
 	register_nav_menus( array(
 		'tn-primary' => 'Κεντρικό μενού (TourkikaNea)',
 		'tn-footer'  => 'Μενού υποσέλιδου (TourkikaNea)',
@@ -27,6 +31,15 @@ add_action( 'after_setup_theme', function () {
 	remove_action( 'wp_head', 'dnews_output_tracking_code_in_header' );
 	remove_filter( 'get_the_excerpt', 'dnews_change_excerpt' );               // cut every excerpt at its last "["
 	remove_action( 'admin_enqueue_scripts', 'dnews_custom_cmb2_scripts' );    // media library on every admin screen
+
+	// Head clean-up: browsers draw emoji themselves; the rest only advertises the WordPress version and old editing clients.
+	remove_action( 'wp_head', 'print_emoji_detection_script', 7 );
+	remove_action( 'wp_print_styles', 'print_emoji_styles' );
+	remove_action( 'wp_enqueue_scripts', 'wp_enqueue_emoji_styles' );
+	add_filter( 'emoji_svg_url', '__return_false' ); // and its dns-prefetch to s.w.org
+	remove_action( 'wp_head', 'wp_generator' );
+	remove_action( 'wp_head', 'rsd_link' );
+	remove_action( 'wp_head', 'wp_shortlink_wp_head' );
 }, 20 );
 
 // The DNews core plugin's "load more" endpoint is open to visitors and passes their posts_per_page straight to WP_Query:
@@ -668,10 +681,18 @@ function tn_seo_data() {
 		$title = html_entity_decode( wp_strip_all_tags( get_the_title( $post ) ), ENT_QUOTES, 'UTF-8' );
 		$desc  = tn_seo_text( has_excerpt( $post ) ? $post->post_excerpt : $post->post_content );
 		$image = null;
+		$share = null;
 		if ( has_post_thumbnail( $post ) ) {
-			$src = wp_get_attachment_image_src( get_post_thumbnail_id( $post ), 'large' );
+			$thumb_id = get_post_thumbnail_id( $post );
+			$src      = wp_get_attachment_image_src( $thumb_id, 'large' );
 			if ( $src ) {
 				$image = array( 'url' => $src[0], 'width' => $src[1], 'height' => $src[2] );
+			}
+			// Shares and Discover want 1200px: the 16:9 crop, else the full-size file.
+			$big = wp_get_attachment_image_src( $thumb_id, 'tn-16x9' );
+			$big = $big && ! empty( $big[3] ) ? $big : wp_get_attachment_image_src( $thumb_id, 'full' );
+			if ( $big ) {
+				$share = array( 'url' => $big[0], 'width' => $big[1], 'height' => $big[2] );
 			}
 		} elseif ( preg_match( '/<img[^>]+src=["\']([^"\']+)["\']/i', $post->post_content, $m ) ) {
 			$image = array( 'url' => tn_png_fix( $m[1] ) );
@@ -682,6 +703,7 @@ function tn_seo_data() {
 			'url'   => get_permalink( $post ),
 			'type'  => 'post' === $post->post_type ? 'article' : 'website',
 			'image' => $image,
+			'share' => $share ? $share : $image,
 			'post'  => $post,
 		);
 	}
@@ -725,6 +747,9 @@ add_action( 'wp_head', function () {
 		'og:description' => $d['desc'],
 		'og:url'         => $d['url'],
 	);
+	if ( ! empty( $d['share'] ) ) {
+		$d['image'] = $d['share'];
+	}
 	if ( ! $d['image'] && get_option( 'site_icon' ) ) { // shares without a picture still show the site's icon
 		$icon = wp_get_attachment_image_src( (int) get_option( 'site_icon' ), 'full' );
 		if ( $icon ) {
@@ -758,7 +783,31 @@ add_action( 'wp_head', function () {
 	if ( $logo ) {
 		$publisher['logo'] = array( '@type' => 'ImageObject', 'url' => $logo[0], 'width' => $logo[1], 'height' => $logo[2] );
 	}
+	// Who stands behind the site: Google News and Discover weigh these. The page's sections carry the anchors.
+	$policy = tn_page_url( 'deontologia' );
+	if ( $policy ) {
+		$publisher['publishingPrinciples'] = $policy;
+		$publisher['correctionsPolicy']    = $policy . '#diorthoseis';
+		$publisher['ownershipFundingInfo'] = $policy . '#idioktisia';
+	}
+	$same = array();
+	foreach ( tn_follow_links() as $key => $link ) {
+		if ( 'newsletter' !== $key && 0 === strpos( $link[1], 'http' ) ) {
+			$same[] = $link[1];
+		}
+	}
+	if ( $same ) {
+		$publisher['sameAs'] = $same;
+	}
 	$graph = array( $publisher );
+	$crumbs = tn_breadcrumbs();
+	if ( count( $crumbs ) > 1 ) {
+		$items = array();
+		foreach ( $crumbs as $i => $c ) {
+			$items[] = array_filter( array( '@type' => 'ListItem', 'position' => $i + 1, 'name' => $c[0], 'item' => $c[1] ) );
+		}
+		$graph[] = array( '@type' => 'BreadcrumbList', 'itemListElement' => $items );
+	}
 	if ( is_front_page() ) {
 		$graph[] = array( '@type' => 'WebSite', '@id' => home_url( '/#website' ), 'url' => home_url( '/' ), 'name' => get_bloginfo( 'name' ), 'inLanguage' => 'el', 'publisher' => array( '@id' => home_url( '/#publisher' ) ) );
 	}
@@ -775,8 +824,23 @@ add_action( 'wp_head', function () {
 			'author'           => array( '@type' => 'Organization', 'name' => get_bloginfo( 'name' ), 'url' => home_url( '/' ) ),
 			'publisher'        => array( '@id' => home_url( '/#publisher' ) ),
 		);
-		if ( $d['image'] && empty( $d['image']['fallback'] ) ) {
+		if ( has_post_thumbnail( $post ) ) {
+			$article['image'] = tn_schema_images( get_post_thumbnail_id( $post ) );
+		} elseif ( $d['image'] && empty( $d['image']['fallback'] ) ) {
 			$article['image'] = array( $d['image']['url'] );
+		}
+		$live = (string) get_post_meta( $post->ID, 'tn_live', true );
+		if ( '' !== $live && isset( TN_LIVE[ $live ] ) ) {
+			$article['@type']             = 'LiveBlogPosting';
+			$article['coverageStartTime'] = $article['datePublished'];
+			if ( 'ended' === $live ) {
+				$article['coverageEndTime'] = $article['dateModified'];
+			}
+			$start = get_post_datetime( $post );
+			$last = get_post_datetime( $post, 'modified' );
+			foreach ( $start ? tn_live_updates( $post->post_content, $start, $last ? $last : null ) : array() as $u ) {
+				$article['liveBlogUpdate'][] = array( '@type' => 'BlogPosting', 'headline' => mb_substr( $u['headline'], 0, 110 ), 'datePublished' => $u['time']->format( 'c' ) );
+			}
 		}
 		$cat = tn_primary_cat( $post->ID );
 		if ( $cat ) {
@@ -893,7 +957,7 @@ add_action( 'wp_head', function () {
  * a paragraph inside an embedded tweet, quote, list or table is never split. Short articles are left alone.
  */
 function tn_after_paragraph( $html, $insert, $n = 3 ) {
-	preg_match_all( '#<(/?)(blockquote|div|figure|table|ul|ol|iframe)\b[^>]*>|</p>#i', $html, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+	preg_match_all( '#<(/?)(blockquote|div|figure|table|ul|ol|iframe|aside|section)\b[^>]*>|</p>#i', $html, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
 	$depth = 0;
 	$seen  = 0;
 	$at    = null;
@@ -912,6 +976,11 @@ function tn_after_paragraph( $html, $insert, $n = 3 ) {
 
 add_filter( 'the_content', function ( $html ) {
 	if ( is_singular( 'post' ) && in_the_loop() && is_main_query() ) {
+		// «Διαβάστε επίσης» after the 5th paragraph, then the ad after the 3rd (asides are not counted as paragraphs).
+		$also = tn_read_also( get_the_ID() );
+		if ( $also ) {
+			$html = tn_after_paragraph( $html, $also, 5 );
+		}
 		$ad = tn_ad( 'article' );
 		if ( $ad ) {
 			$html = tn_after_paragraph( $html, $ad );
@@ -975,3 +1044,325 @@ add_action( 'template_redirect', function () {
 	echo '</urlset>';
 	exit;
 }, 0 );
+
+/* ------------------------------------------------------------------ */
+/* Breadcrumbs: Home → category path → article. Visible above the     */
+/* headline, and as BreadcrumbList for search results.                */
+/* ------------------------------------------------------------------ */
+
+/** array( name, url ) pairs for the current view; the current page itself has url ''. Empty where there is no trail. */
+function tn_breadcrumbs() {
+	if ( is_singular( 'post' ) ) {
+		$term = tn_primary_cat( get_queried_object_id() );
+	} elseif ( is_category() || is_tag() || is_tax() ) {
+		$term = get_queried_object();
+	} else {
+		return array();
+	}
+	$crumbs = array( array( 'Αρχική', home_url( '/' ) ) );
+	if ( $term instanceof WP_Term ) {
+		foreach ( array_reverse( get_ancestors( $term->term_id, $term->taxonomy, 'taxonomy' ) ) as $id ) {
+			$t   = get_term( $id, $term->taxonomy );
+			$url = $t instanceof WP_Term ? get_term_link( $t ) : '';
+			if ( $url && ! is_wp_error( $url ) ) {
+				$crumbs[] = array( $t->name, $url );
+			}
+		}
+		$url      = is_singular() ? get_term_link( $term ) : '';
+		$crumbs[] = array( $term->name, is_wp_error( $url ) ? '' : $url );
+	}
+	if ( is_singular() ) {
+		$crumbs[] = array( html_entity_decode( wp_strip_all_tags( get_the_title( get_queried_object_id() ) ), ENT_QUOTES, 'UTF-8' ), '' );
+	}
+	return $crumbs;
+}
+
+/** The trail without the current page (its title is the h1 right below); nothing when only "Αρχική" would remain. */
+function tn_breadcrumb_nav() {
+	$crumbs = array_slice( tn_breadcrumbs(), 0, -1 );
+	if ( count( $crumbs ) < 2 ) {
+		return;
+	}
+	echo '<nav class="tn-crumbs" aria-label="Διαδρομή"><ol>';
+	foreach ( $crumbs as $c ) {
+		printf( '<li><a href="%s">%s</a></li>', esc_url( $c[1] ), esc_html( $c[0] ) );
+	}
+	echo '</ol></nav>';
+}
+
+/** Article images for Google: the 16:9, 4:3 and 1:1 crops where they exist (uploads from 1.14.0 on), and the full-size file. */
+function tn_schema_images( $thumb_id ) {
+	$urls = array();
+	foreach ( array( 'tn-16x9' => 16 / 9, 'tn-4x3' => 4 / 3, 'tn-1x1' => 1.0 ) as $size => $ratio ) {
+		$src = wp_get_attachment_image_src( $thumb_id, $size );
+		// [3]: a real crop, not the original standing in for it. A source too short for the crop comes out at another shape: skip it.
+		if ( $src && ! empty( $src[3] ) && $src[2] && abs( $src[1] / $src[2] - $ratio ) < 0.02 ) {
+			$urls[] = $src[0];
+		}
+	}
+	$full = wp_get_attachment_image_src( $thumb_id, 'full' );
+	if ( $full ) {
+		$urls[] = $full[0];
+	}
+	return array_values( array_unique( $urls ) );
+}
+
+/* ------------------------------------------------------------------ */
+/* Follow channels: Customizer → Κανάλια. Shown under articles and in   */
+/* the footer; the profiles also go into the publisher's sameAs.        */
+/* ------------------------------------------------------------------ */
+
+/** Setting key => array( label, default URL ). Facebook and X start with the accounts the contact page lists. */
+const TN_FOLLOW = array(
+	'facebook'   => array( 'Facebook', 'https://www.facebook.com/tourkikanea/' ),
+	'x'          => array( 'X', 'https://x.com/TourkikaNea' ),
+	'viber'      => array( 'Κανάλι Viber', '' ),
+	'whatsapp'   => array( 'Κανάλι WhatsApp', '' ),
+	'telegram'   => array( 'Telegram', '' ),
+	'gnews'      => array( 'Google News', '' ),
+	'newsletter' => array( 'Newsletter', '' ),
+);
+
+/** key => array( label, URL ) for the channels that are filled in. */
+function tn_follow_links() {
+	$out = array();
+	foreach ( TN_FOLLOW as $key => $c ) {
+		$url = (string) get_theme_mod( "tn_follow_$key", $c[1] );
+		if ( '' !== $url ) {
+			$out[ $key ] = array( $c[0], $url );
+		}
+	}
+	return $out;
+}
+
+/** Google's "add to favorites" page for this site: readers who add it see its stories first in Top Stories. No script loads. */
+function tn_google_favorites_url() {
+	return 'https://www.google.com/preferences/favorites?q=' . rawurlencode( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+}
+
+add_action( 'customize_register', function ( $wp_customize ) {
+	$wp_customize->add_section( 'tn_follow', array(
+		'title'       => 'Κανάλια (Ακολουθήστε μας)',
+		'description' => 'Διευθύνσεις των λογαριασμών και των καναλιών του site. Εμφανίζονται κάτω από κάθε άρθρο και στο υποσέλιδο. Κενό πεδίο: ο σύνδεσμος δεν εμφανίζεται.',
+		'priority'    => 161,
+	) );
+	foreach ( TN_FOLLOW as $key => $c ) {
+		$wp_customize->add_setting( "tn_follow_$key", array(
+			'default'           => $c[1],
+			'sanitize_callback' => function ( $v ) { return esc_url_raw( trim( (string) $v ) ); },
+		) );
+		$wp_customize->add_control( "tn_follow_$key", array( 'section' => 'tn_follow', 'label' => $c[0], 'type' => 'url' ) );
+	}
+} );
+
+/** "Ακολουθήστε μας": the Google favorites link first (the one Google rewards), then the channels. */
+function tn_follow_block() {
+	$links = array( 'google' => array( 'Προσθήκη στις αγαπημένες πηγές της Google', tn_google_favorites_url() ) ) + tn_follow_links();
+	echo '<div class="tn-follow"><p>Ακολουθήστε μας</p><ul>';
+	foreach ( $links as $key => $link ) {
+		$ext = 0 === strpos( $link[1], 'http' ) ? ' target="_blank" rel="noopener"' : '';
+		printf( '<li class="tn-follow-%s"><a href="%s"%s>%s</a></li>', esc_attr( $key ), esc_url( $link[1] ), $ext, esc_html( $link[0] ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- $ext is fixed text
+	}
+	echo '</ul></div>';
+}
+
+/* ------------------------------------------------------------------ */
+/* «Διαβάστε επίσης»: one more story inside the article.               */
+/* ------------------------------------------------------------------ */
+
+/** IDs of the three "Σχετικά" stories under an article: the newest in its category. Computed once per post. */
+function tn_related_ids( $post_id ) {
+	static $cache = array();
+	if ( ! isset( $cache[ $post_id ] ) ) {
+		$cat               = tn_primary_cat( $post_id );
+		$cache[ $post_id ] = $cat ? get_posts( array( 'cat' => $cat->term_id, 'posts_per_page' => 3, 'post__not_in' => array( $post_id ), 'fields' => 'ids', 'no_found_rows' => true ) ) : array();
+	}
+	return $cache[ $post_id ];
+}
+
+/** The newest story sharing a tag, else the next in the category after the "Σχετικά" three; never one already shown below. */
+function tn_read_also( $post_id ) {
+	$base = array( 'posts_per_page' => 1, 'post__not_in' => array_merge( array( $post_id ), tn_related_ids( $post_id ) ), 'fields' => 'ids', 'no_found_rows' => true );
+	$tags = wp_get_post_tags( $post_id, array( 'fields' => 'ids' ) );
+	$ids  = $tags ? get_posts( $base + array( 'tag__in' => $tags ) ) : array();
+	if ( ! $ids ) {
+		$cat = tn_primary_cat( $post_id );
+		$ids = $cat ? get_posts( $base + array( 'cat' => $cat->term_id ) ) : array();
+	}
+	if ( ! $ids ) {
+		return '';
+	}
+	return sprintf(
+		'<aside class="tn-readalso"><p><span>Διαβάστε επίσης</span><a href="%s">%s</a></p></aside>',
+		esc_url( get_permalink( $ids[0] ) ),
+		esc_html( get_the_title( $ids[0] ) )
+	);
+}
+
+/* ------------------------------------------------------------------ */
+/* Breaking news: the newest post tagged «Έκτακτο» (slug ektakto) runs  */
+/* in a red bar under the menu for six hours.                           */
+/* ------------------------------------------------------------------ */
+
+const TN_BREAKING_TAG   = 'ektakto';
+const TN_BREAKING_HOURS = 6;
+
+function tn_breaking_bar() {
+	$post = get_posts( array(
+		'tag'            => TN_BREAKING_TAG,
+		'posts_per_page' => 1,
+		'no_found_rows'  => true,
+		'date_query'     => array( array( 'after' => TN_BREAKING_HOURS . ' hours ago' ) ),
+	) );
+	if ( ! $post || is_single( $post[0]->ID ) ) {
+		return;
+	}
+	$until = ( (int) get_post_time( 'U', true, $post[0] ) + TN_BREAKING_HOURS * HOUR_IN_SECONDS ) * 1000;
+	printf(
+		'<div class="tn-breaking" data-until="%d"><div class="tn-wrap"><strong>Έκτακτο</strong><a href="%s">%s</a></div></div>',
+		(int) $until,
+		esc_url( get_permalink( $post[0] ) ),
+		esc_html( get_the_title( $post[0] ) )
+	);
+	// A cached page can outlive the six hours: the bar removes itself once they are over.
+	echo '<script nowprocket data-no-optimize="1">(function (b) { if (Date.now() > +b.dataset.until) b.remove(); })(document.currentScript.previousElementSibling);</script>';
+}
+
+/* ------------------------------------------------------------------ */
+/* Live coverage: a post marked «Σε εξέλιξη» becomes LiveBlogPosting;  */
+/* each update is a heading that opens with its time ("14:32 …").     */
+/* ------------------------------------------------------------------ */
+
+const TN_LIVE = array( '' => 'Όχι', 'live' => 'Σε εξέλιξη', 'ended' => 'Ολοκληρώθηκε' );
+
+add_action( 'add_meta_boxes_post', function () {
+	add_meta_box( 'tn-live', 'Ζωντανή ενημέρωση', function ( $post ) {
+		wp_nonce_field( 'tn_live', 'tn_live_nonce' );
+		$cur = (string) get_post_meta( $post->ID, 'tn_live', true );
+		echo '<select name="tn_live" style="width:100%">';
+		foreach ( TN_LIVE as $v => $l ) {
+			printf( '<option value="%s"%s>%s</option>', esc_attr( $v ), selected( $cur, $v, false ), esc_html( $l ) );
+		}
+		echo '</select><p class="description">Κάθε ενημέρωση ξεκινά με επικεφαλίδα που αρχίζει με την ώρα, π.χ. «14:32 Δήλωση του υπουργού». Η νεότερη μπαίνει πρώτη. Όταν τελειώσει η κάλυψη, επιλέξτε «Ολοκληρώθηκε».</p>';
+	}, null, 'side' );
+} );
+
+add_action( 'save_post_post', function ( $post_id ) {
+	if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || ! isset( $_POST['tn_live_nonce'] )
+		|| ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['tn_live_nonce'] ) ), 'tn_live' )
+		|| ! current_user_can( 'edit_post', $post_id ) ) {
+		return;
+	}
+	$value = isset( $_POST['tn_live'] ) ? sanitize_key( wp_unslash( $_POST['tn_live'] ) ) : '';
+	if ( '' === $value || ! isset( TN_LIVE[ $value ] ) ) {
+		delete_post_meta( $post_id, 'tn_live' );
+	} else {
+		update_post_meta( $post_id, 'tn_live', $value );
+	}
+} );
+
+/**
+ * Live updates in a body: h2–h4 headings that open with a time ("14:32 Τίτλος", "14.32 – Τίτλος").
+ * Each time is dated on the day coverage started, or the next day when it is earlier than the start, unless that
+ * would put it after the post's last edit ($last): then it is an earlier event added in the morning's summary.
+ * shortcut: covers 24 hours from the start; coverage running longer would need dates in its headings.
+ */
+function tn_live_updates( $html, DateTimeImmutable $start, ?DateTimeImmutable $last = null ) {
+	preg_match_all( '#<h([2-4])\b[^>]*>(.*?)</h\1>#is', (string) $html, $m, PREG_SET_ORDER );
+	$out = array();
+	foreach ( $m as $h ) {
+		$text = trim( html_entity_decode( wp_strip_all_tags( $h[2] ), ENT_QUOTES, 'UTF-8' ) );
+		if ( ! preg_match( '/^([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)\s*[-–—:]?\s*(.*)$/su', $text, $t ) ) {
+			continue;
+		}
+		$at = $start->setTime( (int) $t[1], (int) $t[2] );
+		if ( $at < $start->modify( '-1 minute' ) ) {
+			$next = $at->modify( '+1 day' );
+			$at   = $last && $next > $last->modify( '+1 minute' ) ? $at : $next;
+		}
+		$out[] = array( 'time' => $at, 'headline' => '' !== $t[3] ? $t[3] : $text );
+	}
+	return $out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Most read: each article view adds one to a daily count (no cookie,  */
+/* no IP kept); the sidebar and front page list the last seven days.   */
+/* Counts live in one option per day, so a view never touches the     */
+/* post caches the page cache and queries depend on.                   */
+/* ------------------------------------------------------------------ */
+
+function tn_views_key( $days_ago = 0 ) {
+	return 'tn_views_' . wp_date( 'Ymd', time() - $days_ago * DAY_IN_SECONDS );
+}
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'tn/v1', '/view/(?P<id>\d+)', array(
+		'methods'             => 'POST',
+		'permission_callback' => '__return_true', // readers are anonymous; the only effect is one count
+		'callback'            => function ( WP_REST_Request $req ) {
+			$id = (int) $req['id'];
+			// shortcut: no per-reader de-duplication, so repeated requests inflate a count; move to Jetpack Stats if the list is gamed.
+			if ( 'post' === get_post_type( $id ) && 'publish' === get_post_status( $id )
+				&& ! preg_match( '/bot|crawl|spider|slurp|preview|headless/i', (string) $req->get_header( 'user_agent' ) ) ) {
+				$key    = tn_views_key();
+				$counts = get_option( $key, null );
+				if ( null === $counts ) {
+					add_option( $key, array( $id => 1 ), '', false ); // not autoloaded
+					delete_option( tn_views_key( 8 ) );                // the window is 7 days
+				} else {
+					$counts        = (array) $counts;
+					$counts[ $id ] = ( $counts[ $id ] ?? 0 ) + 1;
+					update_option( $key, $counts, false );
+				}
+			}
+			return new WP_REST_Response( null, 204 );
+		},
+	) );
+} );
+
+/** Post IDs ranked by their summed counts across the given day arrays (id => views). */
+function tn_rank_views( array $days ) {
+	$sum = array();
+	foreach ( $days as $day ) {
+		foreach ( (array) $day as $id => $n ) {
+			$sum[ (int) $id ] = ( $sum[ (int) $id ] ?? 0 ) + (int) $n;
+		}
+	}
+	arsort( $sum );
+	return array_keys( $sum );
+}
+
+/** WP_Query of the week's most-read posts, leaving out $exclude, or null when fewer than three have been read. */
+function tn_popular_query( $n = 5, $exclude = array() ) {
+	$ids = get_transient( 'tn_popular' );
+	if ( false === $ids ) {
+		$days = array();
+		for ( $d = 0; $d < 7; $d++ ) {
+			$days[] = get_option( tn_views_key( $d ), array() );
+		}
+		$ids = array_slice( tn_rank_views( $days ), 0, 30 );
+		set_transient( 'tn_popular', $ids, 15 * MINUTE_IN_SECONDS );
+	}
+	$ids = array_values( array_diff( (array) $ids, array_map( 'intval', $exclude ) ) );
+	if ( count( $ids ) < 3 ) {
+		return null;
+	}
+	$q = tn_query( array( 'post__in' => $ids, 'orderby' => 'post__in', 'posts_per_page' => $n ) );
+	return $q->post_count >= 3 ? $q : null;
+}
+
+/* ------------------------------------------------------------------ */
+/* RSS: each item carries its featured image, so feed readers and news  */
+/* aggregators show a picture instead of a bare headline.              */
+/* ------------------------------------------------------------------ */
+
+add_action( 'rss2_ns', function () {
+	echo 'xmlns:media="http://search.yahoo.com/mrss/"' . "\n";
+} );
+add_action( 'rss2_item', function () {
+	$src = has_post_thumbnail() ? wp_get_attachment_image_src( get_post_thumbnail_id(), 'large' ) : false;
+	if ( $src ) {
+		printf( "\t\t<media:content url=\"%s\" medium=\"image\" width=\"%d\" height=\"%d\" />\n", esc_url( $src[0] ), (int) $src[1], (int) $src[2] );
+	}
+} );
