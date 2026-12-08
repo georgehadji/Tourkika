@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.14.0
+Version:     1.15.0
 Text Domain: tourkikanea
 */
 
@@ -325,6 +325,12 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-popular li { counter-increment: tn-rank; display: grid; grid-template-columns: 30px minmax(0, 1fr); }
 .tn-popular li::before { content: counter(tn-rank); grid-row: span 2; font: 700 22px/1.1 var(--serif); color: var(--accent); }
 .tn-popular li > * { grid-column: 2; }
+/* newsletter signup under the article: the form plugin's fields in the theme's type and colours */
+.tn-newsletter { margin: 0 0 28px; padding: 20px; background: var(--paper-2); border-radius: var(--radius); }
+.tn-newsletter h2 { font-size: 22px; margin: 0 0 8px; }
+.tn-newsletter p, .tn-newsletter label { font: 15px/1.5 var(--sans); color: var(--ink-2); }
+.tn-newsletter :is(input[type="email"], input[type="text"]) { width: 100%; max-width: 420px; min-height: 44px; padding: 0 12px; font: 16px var(--sans); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
+.tn-newsletter :is(input[type="submit"], button[type="submit"]) { min-height: 44px; padding: 0 20px; font: 600 15px var(--sans); color: var(--on-accent); background: var(--accent); border: 0; border-radius: var(--radius); cursor: pointer; }
 
 /* ---------- Footer ---------- */
 .tn-footer { background: var(--footer-bg); color: var(--footer-text); margin-top: 40px; font-size: 14px; padding-bottom: env(safe-area-inset-bottom); }

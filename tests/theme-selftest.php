@@ -88,6 +88,17 @@ $next = tn_live_updates( '<h3>01:10 Νύχτα</h3>', new DateTimeImmutable( '20
 ok( 'live: past midnight with a later edit is next day', '2026-12-08T01:10' === $next[0]['time']->format( 'Y-m-d\TH:i' ) );
 // Most read: counts summed across days, highest first.
 ok( 'views: ranked across days', array( 7, 3, 9 ) === tn_rank_views( array( array( 3 => 2, 7 => 1 ), array( 7 => 5, 9 => 1 ), array() ) ) );
+// Newsletter box: only when the signup plugin turns the shortcode into a form.
+function get_theme_mod() { return $GLOBALS['mod']; }
+function do_shortcode( $s ) { return $GLOBALS['plugin'] ? '<form>f</form>' : $s; }
+$nl = function () { ob_start(); tn_newsletter_block(); return ob_get_clean(); };
+$GLOBALS['mod'] = '';
+$GLOBALS['plugin'] = true;
+ok( 'newsletter: no shortcode, no box', '' === $nl() );
+$GLOBALS['mod'] = '[mailpoet_form id="1"]';
+ok( 'newsletter: form shown', false !== strpos( $nl(), '<section class="tn-newsletter"' ) && false !== strpos( $nl(), '<form>f</form>' ) );
+$GLOBALS['plugin'] = false;
+ok( 'newsletter: plugin off, no raw shortcode', '' === $nl() );
 echo $fails ? "
 $fails FAILED
 " : "

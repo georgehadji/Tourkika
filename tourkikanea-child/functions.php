@@ -1153,7 +1153,26 @@ add_action( 'customize_register', function ( $wp_customize ) {
 		) );
 		$wp_customize->add_control( "tn_follow_$key", array( 'section' => 'tn_follow', 'label' => $c[0], 'type' => 'url' ) );
 	}
+	$wp_customize->add_setting( 'tn_newsletter_form', array( 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ) );
+	$wp_customize->add_control( 'tn_newsletter_form', array(
+		'section'     => 'tn_follow',
+		'label'       => 'Φόρμα newsletter (shortcode)',
+		'description' => 'Ο κωδικός της φόρμας εγγραφής, π.χ. [mailpoet_form id="1"]. Η φόρμα εμφανίζεται κάτω από κάθε άρθρο.',
+	) );
 } );
+
+/** The newsletter signup under an article: whatever form the shortcode in the Customizer prints. Nothing if the plugin is off. */
+function tn_newsletter_block() {
+	$code = trim( (string) get_theme_mod( 'tn_newsletter_form', '' ) );
+	if ( '' === $code ) {
+		return;
+	}
+	$form = do_shortcode( $code );
+	if ( '' === trim( $form ) || $code === $form ) { // an unknown shortcode comes back as plain text
+		return;
+	}
+	echo '<section class="tn-newsletter" aria-labelledby="tn-newsletter-h"><h2 id="tn-newsletter-h">Newsletter</h2>' . $form . '</section>'; // phpcs:ignore WordPress.Security.EscapeOutput -- the form plugin's own markup
+}
 
 /** "Ακολουθήστε μας": the Google favorites link first (the one Google rewards), then the channels. */
 function tn_follow_block() {

@@ -70,6 +70,7 @@ get_header();
 				</div>
 
 				<?php tn_follow_block(); ?>
+				<?php tn_newsletter_block(); ?>
 
 				<nav class="tn-postnav" aria-label="Άλλα άρθρα">
 					<div class="prev"><?php previous_post_link( '%link', '<small>Προηγούμενο</small>%title' ); ?></div>
