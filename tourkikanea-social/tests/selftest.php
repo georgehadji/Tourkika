@@ -21,7 +21,9 @@ function get_post_meta( $id, $k ) { global $meta; return isset( $meta[ $id ][ $k
 function update_post_meta( $id, $k, $v ) { global $meta; $meta[ $id ][ $k ] = $v; }
 function get_option( $k ) { global $options; return isset( $options[ $k ] ) ? $options[ $k ] : false; }
 function update_option( $k, $v ) { global $options; $options[ $k ] = $v; }
-function wp_date( $f ) { return date( $f ); }
+$hour = 10;
+function wp_date( $f ) { return 'G' === $f ? (string) $GLOBALS['hour'] : date( $f ); }
+function get_posts( $q ) { $ids = array_keys( $GLOBALS['posts'] ); rsort( $ids ); return $ids; }
 function get_transient( $k ) { global $transients; return isset( $transients[ $k ] ) ? $transients[ $k ] : false; }
 function set_transient( $k, $v ) { global $transients; $transients[ $k ] = $v; }
 function get_post( $id ) { return $GLOBALS['posts'][ $id ] ?? null; }
@@ -103,6 +105,17 @@ ok( 'facebook reserve: importance 2 stops before the last two', false === strpos
 $http = array();
 TNSocial\share( 9 );
 ok( 'facebook reserve: importance 3 takes one of them', false !== strpos( $http[0], 'facebook' ) && 4 === TNSocial\facebook_today() );
+$hour = 10;
+$http = array();
+TNSocial\evening();
+ok( 'evening: nothing before the hour', ! $http );
+$hour = 21;
+TNSocial\evening();
+ok( 'evening: the skipped importance 2 story takes the empty place', 1 === count( $http ) && false !== strpos( $http[0], 'facebook' ) && in_array( 'facebook', $meta[8]['tn_social_done'], true ) && 5 === TNSocial\facebook_today() );
+$http = array();
+TNSocial\evening();
+ok( 'evening: stops when the day is full', ! $http );
+$hour = 10;
 $options['tn_social_fb_day']['date'] = '2000-01-01';
 ok( 'facebook limit: a new day starts at zero', 0 === TNSocial\facebook_today() );
 

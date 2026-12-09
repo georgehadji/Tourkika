@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Social
  * Description: Shares each newly published post, with its link, on the Facebook Page, the Telegram channel and Threads. Automatic stories of the feed plugin below importance 2 are not shared.
- * Version: 0.4.0
+ * Version: 0.5.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -22,6 +22,8 @@
  *           past it a post skips Facebook only, without a retry or an alert.
  *           TN_SOCIAL_FB_RESERVE (default 2). Of those, the last ones are kept for posts of importance 3
  *           and posts written by hand; feed stories of importance 2 stop before them.
+ *           TN_SOCIAL_FB_EVENING (default 20). From this hour, places still empty go to feed stories of
+ *           importance 2: today's skipped ones, newest first, then any published that evening.
  *
  * Sharing runs in WP-Cron shortly after publishing, so the click that publishes never waits on three networks.
  */
@@ -108,6 +110,41 @@ function facebook_today() {
 	return is_array( $day ) && isset( $day['date'], $day['count'] ) && wp_date( 'Y-m-d' ) === $day['date'] ? (int) $day['count'] : 0;
 }
 
+function evening_now() {
+	return (int) wp_date( 'G' ) >= (int) cfg( 'TN_SOCIAL_FB_EVENING', 20 );
+}
+
+/**
+ * Runs every hour; from the evening hour on, sends today's stories that the reserve kept off
+ * the Page, newest first, while places are left. share() skips the networks they already reached.
+ */
+function evening() {
+	$max = (int) cfg( 'TN_SOCIAL_FB_DAILY_MAX', 5 );
+	if ( $max <= 0 || ! evening_now() || facebook_today() >= $max ) {
+		return;
+	}
+	$ids = get_posts(
+		array(
+			'post_type'      => 'post',
+			'post_status'    => 'publish',
+			'fields'         => 'ids',
+			'posts_per_page' => 30,
+			'orderby'        => 'date',
+			'order'          => 'DESC',
+			'date_query'     => array( array( 'after' => wp_date( 'Y-m-d' ) . ' 00:00:00', 'inclusive' => true ) ),
+		)
+	);
+	foreach ( $ids as $id ) {
+		if ( facebook_today() >= $max ) {
+			return;
+		}
+		$done = get_post_meta( $id, 'tn_social_done', true );
+		if ( ! is_array( $done ) || ! in_array( 'facebook', $done, true ) ) {
+			share( $id, MAX_TRIES );
+		}
+	}
+}
+
 /** Posts of importance 3, and posts written by hand, which have no importance. */
 function priority( $post ) {
 	$importance = get_post_meta( $post->ID, 'tn_feed_importance', true );
@@ -119,7 +156,7 @@ function facebook( $post, $lead, $url ) {
 		return null;
 	}
 	$max = (int) cfg( 'TN_SOCIAL_FB_DAILY_MAX', 5 );
-	$room = priority( $post ) ? $max : $max - (int) cfg( 'TN_SOCIAL_FB_RESERVE', 2 );
+	$room = priority( $post ) || evening_now() ? $max : $max - (int) cfg( 'TN_SOCIAL_FB_RESERVE', 2 );
 	if ( $max > 0 && facebook_today() >= $room ) {
 		return null; // past today's limit for this post: skipped, not failed
 	}
@@ -235,12 +272,17 @@ function queue( $new, $old, $post ) {
 add_action( 'transition_post_status', __NAMESPACE__ . '\queue', 10, 3 );
 add_action( 'tn_social_share', __NAMESPACE__ . '\share', 10, 2 );
 add_action( 'tn_social_renew', __NAMESPACE__ . '\renew_threads' );
+add_action( 'tn_social_evening', __NAMESPACE__ . '\evening' );
 
-register_activation_hook(
-	__FILE__,
+/** Checked on every load rather than on activation, which an update by zip does not run. */
+add_action(
+	'init',
 	function () {
 		if ( ! wp_next_scheduled( 'tn_social_renew' ) ) {
 			wp_schedule_event( time() + DAY_IN_SECONDS, 'weekly', 'tn_social_renew' );
+		}
+		if ( ! wp_next_scheduled( 'tn_social_evening' ) ) {
+			wp_schedule_event( time(), 'hourly', 'tn_social_evening' );
 		}
 	}
 );
@@ -249,5 +291,6 @@ register_deactivation_hook(
 	function () {
 		wp_unschedule_hook( 'tn_social_renew' );
 		wp_unschedule_hook( 'tn_social_share' );
+		wp_unschedule_hook( 'tn_social_evening' );
 	}
 );

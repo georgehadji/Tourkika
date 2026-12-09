@@ -14,3 +14,4 @@ foreach ( array( 'facebook', 'telegram', 'threads', 'renew' ) as $tn_social_subj
 delete_metadata( 'post', 0, 'tn_social_done', '', true );
 wp_unschedule_hook( 'tn_social_renew' );
 wp_unschedule_hook( 'tn_social_share' );
+wp_unschedule_hook( 'tn_social_evening' );
