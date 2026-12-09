@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Feed
  * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, as long as the story is important, plus a context paragraph, with an LLM. No translation. Stories from state agencies are published when the summary passes a faithfulness check; other sources wait as drafts for one tap on a Telegram button.
- * Version: 0.3.3
+ * Version: 0.3.4
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -372,7 +372,7 @@ function scan() {
 		. 'Αν πολλοί τίτλοι περιγράφουν το ίδιο γεγονός, κράτησε μόνο τον πρώτο. Απόρριψε ό,τι καλύπτεται ήδη από τη λίστα «Ήδη καλυμμένα». '
 		. RULE_DATA . ' Απάντησε μόνο με JSON: {"relevant":[αριθμοί]}.',
 		"Ήδη καλυμμένα:\n" . implode( "\n", $recent ) . "\n\nΤίτλοι:\n" . $list,
-		60
+		180 // the model thinks first: about 3000 tokens at 50 a second is a minute, and a 60-second limit cut the answer and still billed it
 	);
 	if ( null === $answer || ! isset( $answer['relevant'] ) || ! is_array( $answer['relevant'] ) ) {
 		return; // Nothing marked seen: the same titles are tried again on the next tick.
@@ -508,7 +508,7 @@ function process_one() {
 		. 'Μην προσθέτεις τίποτα που δεν υπάρχει στο άρθρο. Οι δηλώσεις προσώπων αποδίδονται πιστά και μέσα σε «». Τα τουρκικά ονόματα γράφονται με ελληνικούς χαρακτήρες. '
 		. STYLE . 'Γλωσσάρι: ' . $glossary . RULE_DATA,
 		"Πηγή: {$name}\nΤίτλος: {$item['title']}\n\n{$text}",
-		120
+		240
 	);
 	if ( ! $data || empty( $data['title'] ) || empty( $data['summary'] ) ) {
 		log_error( 'unusable article reply: ' . $item['link'] );
@@ -525,7 +525,7 @@ function process_one() {
 		. 'και το κείμενο τηρεί τους κανόνες γραφής που δόθηκαν στον συντάκτη και ακολουθούν. Αλλιώς {"ok":false,"why":"η αιτία σε μία σύντομη ελληνική πρόταση"}. '
 		. 'Οι κανόνες του συντάκτη: ' . STYLE . RULE_DATA,
 		"ΠΡΩΤΟΤΥΠΟ:\n{$text}\n\nΤΙΤΛΟΣ: {$data['title']}\nΠΕΡΙΛΗΨΗ: {$data['summary']}\nΠΛΑΙΣΙΟ: {$data['context']}",
-		60
+		180
 	);
 	$verified = is_array( $check ) && isset( $check['ok'] ) && true === $check['ok'];
 	$why      = $verified ? '' : ( is_array( $check ) && ! empty( $check['why'] ) && is_string( $check['why'] ) ? sanitize_text_field( mb_substr( $check['why'], 0, 200 ) ) : 'ο έλεγχος δεν έδωσε αιτία' );
