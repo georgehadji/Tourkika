@@ -403,6 +403,20 @@ function tn_videos_url( $page = 1 ) {
 	return home_url( user_trailingslashit( $page > 1 ? "video/page/$page" : 'video' ) );
 }
 
+/** Page number when $path is the archive's first address (/vinteo/, /vinteo/page/3/) under $base, else 0. */
+function tn_old_videos_page( $path, $base = '' ) {
+	return preg_match( '~^' . preg_quote( rtrim( (string) $base, '/' ), '~' ) . '/vinteo(?:/page/(\d+))?/?$~', (string) $path, $m ) ? max( 1, (int) ( $m[1] ?? 1 ) ) : 0;
+}
+
+// Version 1.18.0 published the archive at /vinteo/: links to it land on /video/ for good.
+add_action( 'template_redirect', function () {
+	$page = tn_old_videos_page( strtok( $_SERVER['REQUEST_URI'] ?? '', '?' ), wp_parse_url( home_url( '/' ), PHP_URL_PATH ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	if ( $page ) {
+		wp_safe_redirect( tn_videos_url( $page ), 301 );
+		exit;
+	}
+}, 0 );
+
 add_filter( 'query_vars', function ( $vars ) {
 	$vars[] = 'tn_videos';
 	return $vars;

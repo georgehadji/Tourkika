@@ -116,6 +116,8 @@ ok( 'video: iframe and [embed]', tn_video_embed( '<iframe width="560" src="https
 ok( 'video head: only the opening 800 bytes count', tn_is_video_head( 'https://youtu.be/abc' ) && ! tn_is_video_head( str_repeat( 'α', 400 ) . "\nhttps://youtu.be/abc" ) );
 $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; function prepare( $q, $v ) { return $v; } };
 ok( 'video sql: the pattern checked on MariaDB and MySQL', 'b7f73ee4eeaf5852351a446ca4994930' === md5( tn_video_where() ) );
+ok( 'old video address: first page and page 3', 1 === tn_old_videos_page( '/vinteo/' ) && 1 === tn_old_videos_page( '/vinteo' ) && 3 === tn_old_videos_page( '/vinteo/page/3/' ) );
+ok( 'old video address: other paths and a subfolder site', 0 === tn_old_videos_page( '/video/' ) && 0 === tn_old_videos_page( '/vinteo/x/' ) && 0 === tn_old_videos_page( '/a/vinteo/' ) && 2 === tn_old_videos_page( '/blog/vinteo/page/2', '/blog/' ) );
 echo $fails ? "
 $fails FAILED
 " : "
