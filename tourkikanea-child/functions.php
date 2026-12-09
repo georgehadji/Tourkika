@@ -360,12 +360,8 @@ function tn_video_ids() {
 	$ids = get_transient( 'tn_videos' );
 	if ( false === $ids ) {
 		global $wpdb;
-		$where = array();
-		foreach ( array( '.mp4', '.webm', '.m4v', '[video', '<video', 'youtube', 'youtu.be', 'vimeo.com', 'mediadelivery.net' ) as $needle ) {
-			$where[] = $wpdb->prepare( 'LEFT(post_content, 800) LIKE %s', '%' . $wpdb->esc_like( $needle ) . '%' );
-		}
-		// phpcs:ignore WordPress.DB -- each condition is prepared above; the result is cached in the transient.
-		$rows = $wpdb->get_results( "SELECT ID, LEFT(post_content, 800) AS head FROM {$wpdb->posts} WHERE post_type = 'post' AND post_status = 'publish' AND post_password = '' AND (" . implode( ' OR ', $where ) . ') ORDER BY post_date DESC LIMIT 40' );
+		// phpcs:ignore WordPress.DB -- the condition is prepared in tn_video_where(); the result is cached in the transient.
+		$rows = $wpdb->get_results( "SELECT ID, LEFT(post_content, 800) AS head FROM {$wpdb->posts} WHERE post_type = 'post' AND post_status = 'publish' AND post_password = '' AND " . tn_video_where() . ' ORDER BY post_date DESC LIMIT 40' );
 		$ids  = array();
 		foreach ( (array) $rows as $row ) {
 			if ( tn_is_video_head( $row->head ) ) {
@@ -380,6 +376,40 @@ function tn_video_ids() {
 add_action( 'save_post_post', function () {
 	delete_transient( 'tn_videos' );
 } );
+
+/**
+ * tn_is_video_head() as a database condition, for lists too long to check post by post.
+ * Checked on MariaDB 10.6 and MySQL 8.0. LEFT() counts characters where PHP counts bytes: a Greek post's
+ * video link between byte 800 and character 800 passes here only.
+ * shortcut: reads the opening of every post (about 38,000), fine behind the page cache; a "video" tag or a meta flag set on save is the upgrade.
+ */
+function tn_video_where() {
+	global $wpdb;
+	return $wpdb->prepare(
+		"LEFT({$wpdb->posts}.post_content, 800) REGEXP %s",
+		"[.](mp4|webm|m4v)|\\[video|<video|(^|[\r\n]|<p[^>]*>|\\[embed\\]|<iframe[^>]+src=.)[[:space:]]*(https?:)?//([a-z0-9-]+[.])*(youtube[.]com|youtube-nocookie[.]com|youtu[.]be|vimeo[.]com|mediadelivery[.]net)/"
+	);
+}
+
+/* «Όλα τα βίντεο» at /vinteo/: every video post, newest first, in the same list layout as a category. */
+
+/** True on the video archive. */
+function tn_is_videos() {
+	return (bool) get_query_var( 'tn_videos' );
+}
+
+/** Address of the video archive, or of one of its pages. */
+function tn_videos_url( $page = 1 ) {
+	return home_url( user_trailingslashit( $page > 1 ? "vinteo/page/$page" : 'vinteo' ) );
+}
+
+add_filter( 'query_vars', function ( $vars ) {
+	$vars[] = 'tn_videos';
+	return $vars;
+} );
+add_filter( 'posts_where', function ( $where, $query ) {
+	return $query->is_main_query() && $query->get( 'tn_videos' ) ? $where . ' AND ' . tn_video_where() : $where;
+}, 10, 2 );
 
 /** First self-hosted video file near the top of the post, or ''. YouTube/Vimeo carry their own thumbnails. */
 function tn_video_file( $post ) {
@@ -674,9 +704,12 @@ add_action( 'init', function () {
 		'auth_callback'     => function () { return current_user_can( 'edit_posts' ); },
 	) );
 	// New /pigi/ URLs need the rewrite rules rebuilt once after this version is installed.
-	if ( get_option( 'tn_rewrite_version' ) !== 'pigi-1' ) {
+	add_rewrite_rule( '^vinteo/?$', 'index.php?tn_videos=1', 'top' );
+	add_rewrite_rule( '^vinteo/page/(\d+)/?$', 'index.php?tn_videos=1&paged=$matches[1]', 'top' );
+	// New /pigi/ and /vinteo/ URLs need the rewrite rules rebuilt once after the version that adds them is installed.
+	if ( get_option( 'tn_rewrite_version' ) !== 'vinteo-1' ) {
 		flush_rewrite_rules( false );
-		update_option( 'tn_rewrite_version', 'pigi-1' );
+		update_option( 'tn_rewrite_version', 'vinteo-1' );
 	}
 } );
 
@@ -745,6 +778,9 @@ function tn_seo_text( $text, $max = 155 ) {
 /** Description, image and type for the current view, or null where none is set. */
 function tn_seo_data() {
 	$home_desc = 'Μεταφράσεις από τον τουρκικό Τύπο για την Ελλάδα, την Κύπρο, τη Θράκη και τα ελληνοτουρκικά, κάθε μέρα.';
+	if ( tn_is_videos() ) {
+		return array( 'title' => 'Βίντεο', 'desc' => 'Βίντεο από την τουρκική τηλεόραση και τον τουρκικό Τύπο για την Ελλάδα, την Κύπρο και τα ελληνοτουρκικά.', 'url' => tn_videos_url( max( 1, (int) get_query_var( 'paged' ) ) ), 'type' => 'website', 'image' => null );
+	}
 	if ( is_front_page() || is_home() ) {
 		return array( 'title' => get_bloginfo( 'name' ), 'desc' => $home_desc, 'url' => home_url( '/' ), 'type' => 'website', 'image' => null );
 	}
@@ -808,7 +844,7 @@ add_action( 'wp_head', function () {
 	}
 	$out = array();
 	$out[] = sprintf( '<meta name="description" content="%s">', esc_attr( $d['desc'] ) );
-	if ( is_category() || is_tag() || is_tax() ) { // core prints a canonical only on single pages
+	if ( is_category() || is_tag() || is_tax() || tn_is_videos() ) { // core prints a canonical only on single pages
 		$out[] = sprintf( '<link rel="canonical" href="%s">', esc_url( $d['url'] ) );
 	}
 	$og = array(
@@ -953,6 +989,9 @@ add_filter( 'get_the_archive_title_prefix', '__return_empty_string' );
 add_filter( 'document_title_parts', function ( $parts ) {
 	if ( tn_seo_plugin_active() ) {
 		return $parts;
+	}
+	if ( tn_is_videos() ) {
+		$parts['title'] = 'Βίντεο';
 	}
 	if ( isset( $parts['page'] ) ) { // "Σελίδα 2", not "Page 2", whatever the Site Language
 		$parts['page'] = 'Σελίδα ' . max( (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) );

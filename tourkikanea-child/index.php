@@ -12,6 +12,9 @@ if ( is_search() ) {
 } elseif ( is_archive() ) {
 	$tn_title = wp_strip_all_tags( get_the_archive_title() ); // its "Κατηγορία:" prefix is dropped in functions.php
 	$tn_desc  = wp_strip_all_tags( get_the_archive_description() );
+} elseif ( tn_is_videos() ) {
+	$tn_title = 'Βίντεο';
+	$tn_desc  = '';
 } else {
 	$tn_title = 'Όλα τα άρθρα';
 	$tn_desc  = '';

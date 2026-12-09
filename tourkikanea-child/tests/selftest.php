@@ -114,6 +114,8 @@ ok( 'video: link in a sentence is not a video', ! tn_video_embed( '<p>Δείτε
 ok( 'video: link alone on a line or in a paragraph', tn_video_embed( "κείμενο\nhttps://www.youtube.com/watch?v=abc\nκι άλλο" ) && tn_video_embed( '<p>https://vimeo.com/123</p>' ) );
 ok( 'video: iframe and [embed]', tn_video_embed( '<iframe width="560" src="https://www.youtube-nocookie.com/embed/abc"></iframe>' ) && tn_video_embed( '[embed]https://youtu.be/abc[/embed]' ) );
 ok( 'video head: only the opening 800 bytes count', tn_is_video_head( 'https://youtu.be/abc' ) && ! tn_is_video_head( str_repeat( 'α', 400 ) . "\nhttps://youtu.be/abc" ) );
+$GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; function prepare( $q, $v ) { return $v; } };
+ok( 'video sql: the pattern checked on MariaDB and MySQL', 'b7f73ee4eeaf5852351a446ca4994930' === md5( tn_video_where() ) );
 echo $fails ? "
 $fails FAILED
 " : "

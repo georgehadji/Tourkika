@@ -95,7 +95,10 @@ $tn_top = tn_query( array( 'posts_per_page' => 7 ) );
 		</div>
 		<section class="tn-videos" aria-labelledby="tn-videos-title">
 			<div class="tn-wrap">
-				<h2 class="tn-section-title" id="tn-videos-title">Βίντεο</h2>
+				<div class="tn-section-head">
+					<h2 class="tn-section-title" id="tn-videos-title">Βίντεο</h2>
+					<a class="tn-more" href="<?php echo esc_url( tn_videos_url() ); ?>">Όλα τα βίντεο</a>
+				</div>
 				<div class="tn-videos-grid">
 					<?php
 					$tn_j = 0;
