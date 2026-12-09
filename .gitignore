@@ -7,4 +7,5 @@
 !/Linchpin-next/
 !/.github/
 !/tests/
+!/docs/
 .ruff_cache/
