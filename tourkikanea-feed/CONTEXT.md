@@ -20,7 +20,8 @@ Rules that hold for every change:
 - Model output and feed text are untrusted. `content()` escapes all of it.
 - Keys are constants in `wp-config.php`, never in this file.
 - A new source is a row in `SOURCES`; a new fixed rendering is a row in `GLOSSARY`.
-- State while running lives in WordPress options (`tn_feed_seen`, `tn_feed_queue`, `tn_feed_recent`, `tn_feed_day`, `tn_feed_primed`), not in files.
+- State while running lives in WordPress options (`tn_feed_seen`, `tn_feed_queue`, `tn_feed_recent`, `tn_feed_day`, `tn_feed_primed`), not in files. `uninstall.php` removes them, and must list any new one.
+- Decision links expire after `LINK_TTL` and die once the post changes; `link_valid()` decides.
 
 ## Outputs
 - The changed file, a version raise in its header, a case in `tests/selftest.php` for new logic.

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Feed
  * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, a context paragraph and a translation with an LLM. Stories from state agencies are published as a summary; the translation is added after one tap on a Telegram button. Other sources wait as drafts.
- * Version: 0.2.0
+ * Version: 0.2.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -174,14 +174,29 @@ function content( array $data, $full, $source, $link ) {
 	return $html;
 }
 
-/** Signature for a decision link: only someone holding the link can approve or reject that post. */
-function sig( $post_id, $do ) {
-	return hash_hmac( 'sha256', (int) $post_id . '|' . $do, wp_salt( 'auth' ) );
+/** How long a Telegram decision link works. */
+const LINK_TTL = 7 * DAY_IN_SECONDS;
+
+/**
+ * Signature for a decision link: only someone holding the link can approve or reject that post.
+ * It covers when the link was made and the post's last change, so a link stops working after
+ * LINK_TTL, after it has been used, and after anyone edits the post in wp-admin.
+ */
+function sig( $post_id, $do, $time, $version ) {
+	return hash_hmac( 'sha256', (int) $post_id . '|' . $do . '|' . (int) $time . '|' . $version, wp_salt( 'auth' ) );
+}
+
+/** Is a link signed $given, made at $time, still good for this post at its current $version? */
+function link_valid( $given, $post_id, $do, $time, $version, $now ) {
+	return in_array( $do, array( 'approve', 'reject' ), true )
+		&& $time > 0 && $now - $time <= LINK_TTL
+		&& hash_equals( sig( $post_id, $do, $time, $version ), (string) $given );
 }
 
 function decide_url( $post_id, $do ) {
+	$time = time();
 	return add_query_arg(
-		array( 'action' => 'tn_feed_decide', 'post' => (int) $post_id, 'do' => $do, 'sig' => sig( $post_id, $do ) ),
+		array( 'action' => 'tn_feed_decide', 'post' => (int) $post_id, 'do' => $do, 't' => $time, 'sig' => sig( $post_id, $do, $time, get_post_field( 'post_modified_gmt', $post_id ) ) ),
 		admin_url( 'admin-post.php' )
 	);
 }
@@ -310,7 +325,8 @@ function process_one() {
 	if ( get_posts( array( 'post_status' => 'any', 'meta_key' => 'tn_feed_link', 'meta_value' => $item['link'], 'fields' => 'ids', 'numberposts' => 1 ) ) ) {
 		return;
 	}
-	$page = wp_remote_get( $item['link'], array( 'timeout' => 20, 'user-agent' => 'Mozilla/5.0 (compatible; feed reader)' ) );
+	// Safe variant: a feed's link must not reach this server or its private network.
+	$page = wp_safe_remote_get( $item['link'], array( 'timeout' => 20, 'user-agent' => 'Mozilla/5.0 (compatible; feed reader)' ) );
 	$body = is_wp_error( $page ) ? '' : extract_text( wp_remote_retrieve_body( $page ) );
 	$long = mb_strlen( $body ) >= 400;
 	$text = $long ? $body : $item['desc'];
@@ -442,9 +458,10 @@ function decide() {
 	$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification
 	$do      = isset( $_GET['do'] ) ? sanitize_key( wp_unslash( $_GET['do'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 	$given   = isset( $_GET['sig'] ) ? sanitize_text_field( wp_unslash( $_GET['sig'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+	$time    = isset( $_GET['t'] ) ? absint( $_GET['t'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification
 	$data    = json_decode( (string) get_post_meta( $post_id, 'tn_feed_data', true ), true );
-	if ( ! in_array( $do, array( 'approve', 'reject' ), true ) || ! hash_equals( sig( $post_id, $do ), $given ) || ! is_array( $data ) ) {
-		wp_die( 'Ο σύνδεσμος δεν είναι έγκυρος.', '', array( 'response' => 403 ) );
+	if ( ! link_valid( $given, $post_id, $do, $time, (string) get_post_field( 'post_modified_gmt', $post_id ), time() ) || ! is_array( $data ) ) {
+		wp_die( 'Ο σύνδεσμος δεν ισχύει πια: έληξε, έχει ήδη χρησιμοποιηθεί ή το άρθρο άλλαξε. Συνεχίστε από το wp-admin.', '', array( 'response' => 403 ) );
 	}
 	nocache_headers();
 	if ( 'reject' === $do ) {

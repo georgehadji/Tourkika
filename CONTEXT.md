@@ -20,6 +20,7 @@ The version number has one home, the header named above. Do not copy it into any
 3. Commit the unit folder by name. Never `git add -A`: the root holds large local files.
 4. Push to `main`. CI repeats step 1.
 5. Build the zip from the commit: `git archive --format=zip -o <unit>.zip HEAD <unit>`. `.gitattributes` keeps `CONTEXT.md` and `tests/` out of it.
+6. Tag the commit `<unit>-v<version>` (for example `tourkikanea-feed-v0.2.1`) and push the tag: `git push origin <tag>`.
 
 ## Factory and product
 

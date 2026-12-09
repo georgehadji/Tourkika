@@ -4,6 +4,7 @@ if ( PHP_SAPI !== 'cli' ) {
 	exit;
 }
 define( 'ABSPATH', __DIR__ . '/' );
+define( 'DAY_IN_SECONDS', 86400 );
 foreach ( array( 'add_action', 'add_filter', 'register_deactivation_hook' ) as $f ) { eval( "function $f() {}" ); }
 function esc_html( $s ) { return htmlspecialchars( $s, ENT_QUOTES, 'UTF-8' ); }
 function esc_url( $s ) { return preg_match( '#^https?://#', $s ) ? htmlspecialchars( $s, ENT_QUOTES, 'UTF-8' ) : ''; }
@@ -67,9 +68,16 @@ ok( 'category: case and spaces', 7 === TNFeed\match_category( ' άμυνα ', $c
 ok( 'category: unknown falls back', 1 === TNFeed\match_category( 'Αθλητικά', $cats, 1 ) );
 ok( 'category: empty falls back', 0 === TNFeed\match_category( '', array( '' => 5 ) ) );
 
-ok( 'sig: stable', TNFeed\sig( 5, 'approve' ) === TNFeed\sig( '5', 'approve' ) );
-ok( 'sig: bound to action', TNFeed\sig( 5, 'approve' ) !== TNFeed\sig( 5, 'reject' ) );
-ok( 'sig: bound to post', TNFeed\sig( 5, 'approve' ) !== TNFeed\sig( 6, 'approve' ) );
+$v = '2026-12-09 10:00:00';
+$s = TNFeed\sig( 5, 'approve', $now, $v );
+ok( 'sig: stable', $s === TNFeed\sig( '5', 'approve', (string) $now, $v ) );
+ok( 'sig: bound to action', $s !== TNFeed\sig( 5, 'reject', $now, $v ) );
+ok( 'sig: bound to post', $s !== TNFeed\sig( 6, 'approve', $now, $v ) );
+ok( 'link: valid when fresh', TNFeed\link_valid( $s, 5, 'approve', $now, $v, $now + 3600 ) );
+ok( 'link: expires', ! TNFeed\link_valid( $s, 5, 'approve', $now, $v, $now + TNFeed\LINK_TTL + 1 ) );
+ok( 'link: dead once the post changed', ! TNFeed\link_valid( $s, 5, 'approve', $now, '2026-12-09 11:00:00', $now + 60 ) );
+ok( 'link: time cannot be swapped', ! TNFeed\link_valid( $s, 5, 'approve', $now + 100, $v, $now + 160 ) );
+ok( 'link: unknown action refused', ! TNFeed\link_valid( TNFeed\sig( 5, 'delete', $now, $v ), 5, 'delete', $now, $v, $now ) );
 
 ok( 'sources: https, well formed', ! array_filter( TNFeed\SOURCES, function ( $s ) { return ! in_array( count( $s ), array( 3, 4 ), true ) || 0 !== strpos( $s[1], 'https://' ) || ! is_bool( $s[2] ); } ) );
 
