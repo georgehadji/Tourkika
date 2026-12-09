@@ -229,5 +229,7 @@ $GLOBALS['logged_in'] = true;
 check( 'comment: logged-in users are not checked', '' === Linchpin\comment_spam_reason( array() ) );
 $GLOBALS['logged_in'] = false;
 
+check( 'xmlrpc: logins turned off', isset( $GLOBALS['hooks']['xmlrpc_enabled'] ) && in_array( '__return_false', $GLOBALS['hooks']['xmlrpc_enabled'], true ) );
+
 echo $fails ? "\n$fails FAILED\n" : "\nALL PASSED\n";
 exit( $fails ? 1 : 0 );

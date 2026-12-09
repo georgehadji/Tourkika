@@ -11,17 +11,22 @@ Do NOT load: the theme, except to confirm the names it reads (`tn_source` taxono
 
 ## Process
 The file runs these in order, every 6 hours:
-1. `scan()` reads `SOURCES`, and a cheap model keeps the titles that concern Greece.
-2. `process_one()` fetches one article; a strong model writes the title, summary, context, category and translation; a second call checks the summary against the original.
+1. `scan()` reads `SOURCES`, and a cheap model keeps the titles that concern Greece or Cyprus, or that expose the Turkish state: scandals, corruption, trafficking networks, persecution.
+2. `process_one()` fetches one article; a strong model rates its importance (1 to 3) and writes the title, a summary whose length follows the importance, the context and the category. Nothing is translated. A second call checks title, summary and context against the original.
 3. The post is saved. It is published only if the source is a state body, the check passed and dry run is off. Otherwise it is a draft.
 4. `notify()` sends a Telegram message with signed approve and reject links, handled by `decide()`.
+
+Cron runs from the command line (`php -q …/wp-cron.php` every 15 minutes, `DISABLE_WP_CRON` in wp-config), never over HTTP: a web server cuts the request before a story is done.
 
 Rules that hold for every change:
 - Model output and feed text are untrusted. `content()` escapes all of it.
 - Keys are constants in `wp-config.php`, never in this file.
 - A new source is a row in `SOURCES`; a new fixed rendering is a row in `GLOSSARY`.
-- State while running lives in WordPress options (`tn_feed_seen`, `tn_feed_queue`, `tn_feed_recent`, `tn_feed_day`, `tn_feed_primed`), not in files. `uninstall.php` removes them, and must list any new one.
-- Decision links expire after `LINK_TTL` and die once the post status changes; `link_valid()` decides. Approving swaps `NOTE` for the translation and keeps edits. The posts list offers a fresh link as a row action.
+- State while running lives in WordPress options (`tn_feed_seen`, `tn_feed_queue`, `tn_feed_recent`, `tn_feed_day`, `tn_feed_primed`, `tn_feed_lock`, `tn_feed_fail`), not in files. `uninstall.php` removes them, and must list any new one; the self-test fails otherwise.
+- A story leaves the queue only once its post exists or it cannot be written; a failed attempt goes to the back, and `MAX_TRIES` ends it.
+- Pages are read only through `fetch()`: the safe request, capped at `MAX_PAGE_BYTES`.
+- Three LLM failures in a row, or a source silent for a day, send one Telegram alert (`health()`).
+- Decision links expire after `LINK_TTL` and die once the post status changes; `link_valid()` decides. Approve only publishes; it never rewrites the post.
 
 ## Outputs
 - The changed file, a version raise in its header, a case in `tests/selftest.php` for new logic.

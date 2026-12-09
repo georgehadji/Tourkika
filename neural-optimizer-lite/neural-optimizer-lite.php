@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Neural Optimizer Lite (tourkikanea.gr)
- * Description: Site-specific trim of Neural Optimizer Pro. Unloads Elementor/MetForm assets on pages that do not use them, removes emoji and head clutter, disables the admin file editor. No settings, no cron, no database writes.
- * Version: 1.0.1
+ * Description: Site-specific trim of Neural Optimizer Pro. Unloads Elementor/MetForm assets on pages that do not use them, removes emoji and head clutter. No settings, no cron, no database writes.
+ * Version: 1.1.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -29,11 +29,6 @@ const THEME = 'tourkikanea-child';
 
 /** That theme's widget area. */
 const SIDEBAR = 'tn-sidebar';
-
-// Theme/plugin file editor off (same as DISALLOW_FILE_EDIT in wp-config.php).
-if ( ! defined( 'DISALLOW_FILE_EDIT' ) ) {
-	define( 'DISALLOW_FILE_EDIT', true );
-}
 
 /* ------------------------------------------------------------------ */
 /* 1. Unload Elementor / MetForm where nothing uses them               */
@@ -94,6 +89,11 @@ function is_lean_request() {
 	}
 	// Elementor Maintenance / Coming Soon mode serves an Elementor template to every visitor.
 	if ( in_array( get_option( 'elementor_maintenance_mode_mode' ), array( 'maintenance', 'coming_soon' ), true ) ) {
+		return false;
+	}
+	// Elementor Pro Theme Builder templates and popups (header, footer, archive, single, popup) show on views
+	// whose own markup never mentions Elementor; any saved condition means they may be on this one.
+	if ( get_option( 'elementor_pro_theme_builder_conditions' ) ) {
 		return false;
 	}
 	if ( sidebar_needs_builder() ) {

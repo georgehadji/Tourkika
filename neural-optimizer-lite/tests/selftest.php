@@ -69,6 +69,7 @@ if ( 'lean' === $mode ) {
 	check( 'page (not post): not lean', ! lean( array( 'view' => 'page' ) ) );
 	check( 'logged in: not lean', ! lean( array( 'logged_in' => true ) ) );
 	check( 'other theme active: not lean', ! lean( array( 'stylesheet' => 'dnews' ) ) );
+	check( 'Elementor Pro Theme Builder conditions: not lean', ! lean( array( 'options' => array( 'elementor_pro_theme_builder_conditions' => array( 'header' => array( 12 => array( 'include/general' ) ) ) ) ) ) );
 	check( 'Elementor maintenance mode: not lean', ! lean( array( 'options' => array( 'elementor_maintenance_mode_mode' => 'coming_soon' ) ) ) );
 	check( 'sidebar text widget with metform: not lean', ! lean( array(
 		'view'     => 'post',

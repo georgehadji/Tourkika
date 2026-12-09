@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Linchpin
- * Description: Small, no-settings hardening for tourkikanea.gr: hides usernames, rate-limits logins, hides the WordPress version, locks MCP REST routes to editors, sends security headers, blocks automated comment spam, disables the admin file editor.
- * Version: 0.4.0
+ * Description: Small, no-settings hardening for tourkikanea.gr: hides usernames, rate-limits logins, hides the WordPress version, locks MCP REST routes to editors, sends security headers, blocks automated comment spam, turns off XML-RPC logins, disables the admin file editor.
+ * Version: 0.5.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Linchpin Security
@@ -359,6 +359,8 @@ add_filter( 'comment_form_submit_field', __NAMESPACE__ . '\\comment_spam_fields'
 add_action( 'pre_comment_on_post', __NAMESPACE__ . '\\check_comment_spam' );
 // Pingbacks and trackbacks are almost only spam on news sites.
 add_filter( 'pings_open', '__return_false' );
+// XML-RPC logins: system.multicall packs hundreds of password guesses into one request. Nothing here uses them.
+add_filter( 'xmlrpc_enabled', '__return_false' );
 
 // WordPress version in the page <head> and in feeds.
 remove_action( 'wp_head', 'wp_generator' );

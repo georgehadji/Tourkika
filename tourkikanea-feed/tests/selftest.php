@@ -40,18 +40,16 @@ $new = TNFeed\pick( $items, array( md5( 'https://a/2' ) => 1 ), $now );
 ok( 'pick: new, undated; not seen, old, duplicate or linkless', array( 'bir', 'no date' ) === array_column( array_values( $new ), 'title' ) );
 ok( 'pick: limit', 1 === count( TNFeed\pick( $items, array(), $now, 43200, 1 ) ) );
 
-$data = array( 'summary' => "Πρώτη <script>x</script>\n\nΔεύτερη", 'context' => 'Πλαίσιο', 'translation' => 'Μετάφραση κειμένου' );
-$half = TNFeed\content( $data, false, 'Ανατολού', 'https://www.aa.com.tr/x?a=1&b=2' );
-$full = TNFeed\content( $data, true, 'Ανατολού', 'https://www.aa.com.tr/x' );
+$data = array( 'summary' => "Πρώτη <script>x</script>\n\nΔεύτερη", 'context' => 'Πλαίσιο' );
+$half = TNFeed\content( $data, 'Ανατολού', 'https://www.aa.com.tr/x?a=1&b=2' );
 ok( 'content: starts with the summary', 0 === strpos( $half, '<p>Πρώτη &lt;script&gt;' ) );
 ok( 'content: markup escaped', false === strpos( $half, '<script>' ) );
 ok( 'content: two summary paragraphs', false !== strpos( $half, "<p>Δεύτερη</p>" ) );
-ok( 'content: note, no translation yet', false !== strpos( $half, 'Ενημερώνεται' ) && false === strpos( $half, 'Μετάφραση κειμένου' ) );
-ok( 'content: full has translation, no note', false !== strpos( $full, '<p>Μετάφραση κειμένου</p>' ) && false === strpos( $full, 'Ενημερώνεται' ) );
+ok( 'content: context under its heading', false !== strpos( $half, "<h2>Τι σημαίνει για την Ελλάδα</h2>\n<p>Πλαίσιο</p>" ) );
 ok( 'content: source link escaped', false !== strpos( $half, 'href="https://www.aa.com.tr/x?a=1&amp;b=2"' ) );
-ok( 'content: bad link dropped', false !== strpos( TNFeed\content( $data, true, 'Χ', 'javascript:alert(1)' ), 'href=""' ) );
-$bare = TNFeed\content( array( 'summary' => 'Μόνο περίληψη' ), false, 'Χ', 'https://a/1' );
-ok( 'content: no context, no note without translation', false === strpos( $bare, '<h2>' ) && false === strpos( $bare, 'Ενημερώνεται' ) );
+ok( 'content: bad link dropped', false !== strpos( TNFeed\content( $data, 'Χ', 'javascript:alert(1)' ), 'href=""' ) );
+$bare = TNFeed\content( array( 'summary' => 'Μόνο περίληψη' ), 'Χ', 'https://a/1' );
+ok( 'content: no context, no heading', false === strpos( $bare, '<h2>' ) );
 
 $page  = '<a href="/Basin-ve-Yayin/Aciklamalar/72fe1579e207420faec07263a57bc2da">Ayyıldız-2026 Tatbikatı  Basın Duyurusu </a>'
 	. '<a class="x" href="/Basin-ve-Yayin/Aciklamalar">Basın Duyuruları</a><a href="/Basin-ve-Yayin/Aciklamalar/a5bc33b24b754e51b2b631f6edd32377"><b>T&#252;m</b></a>'
@@ -77,22 +75,23 @@ ok( 'link: valid when fresh', TNFeed\link_valid( $s, 5, 'approve', $now, $v, $no
 ok( 'link: expires', ! TNFeed\link_valid( $s, 5, 'approve', $now, $v, $now + TNFeed\LINK_TTL + 1 ) );
 ok( 'link: dead once the status changed', ! TNFeed\link_valid( $s, 5, 'approve', $now, 'publish', $now + 60 ) );
 
-$edited = str_replace( 'Πρώτη', 'Διορθωμένη', $half );
-$added  = TNFeed\add_translation( $edited, 'Μετάφραση κειμένου' );
-ok( 'translation: replaces the note', false === strpos( $added, 'Ενημερώνεται' ) && false !== strpos( $added, '<p>Μετάφραση κειμένου</p>' ) );
-ok( 'translation: keeps edits', false !== strpos( $added, 'Διορθωμένη' ) );
-ok( 'translation: once only', $added === TNFeed\add_translation( $added, 'Μετάφραση κειμένου' ) );
-ok( 'translation: empty leaves the post', $edited === TNFeed\add_translation( $edited, '' ) );
+ok( 'importance: kept to 1..3', array( 1, 1, 2, 3, 1 ) === array_map( 'TNFeed\importance', array( 0, 1, '2', 9, 'x' ) ) );
+$q = array( array( 'link' => 'a' ), array( 'link' => 'b', 'tries' => 1 ) );
+list( $it, $q2 ) = TNFeed\claim( $q );
+ok( 'claim: first story, attempt counted in the saved queue', 'a' === $it['link'] && 1 === $q2[0]['tries'] && 2 === count( $q2 ) );
+list( $it, $q3 ) = TNFeed\claim( array( array( 'link' => 'a', 'tries' => TNFeed\MAX_TRIES ), array( 'link' => 'b' ) ) );
+ok( 'claim: a story past MAX_TRIES is dropped', 'b' === $it['link'] && 1 === count( $q3 ) );
+ok( 'claim: empty queue', array( null, array() ) === TNFeed\claim( array() ) );
 
 $src = file_get_contents( dirname( __DIR__ ) . '/tourkikanea-feed.php' );
-ok( 'fetch: article links use the safe request', false !== strpos( $src, "wp_safe_remote_get( \$item['link']" ) && false === strpos( $src, "wp_remote_get( \$item['link']" ) );
+ok( 'fetch: every page read goes through the safe, size-capped request', false !== strpos( $src, "return wp_safe_remote_get( \$url, array( 'timeout' => 20, 'limit_response_size' => MAX_PAGE_BYTES" ) && false === strpos( $src, 'wp_remote_get(' ) );
 preg_match_all( "#update_option\( '(tn_feed_[a-z_]+)'#", $src, $m );
 $deleted = array();
 function delete_option( $o ) { global $deleted; $deleted[] = $o; }
-foreach ( array( 'delete_transient', 'delete_metadata', 'wp_clear_scheduled_hook' ) as $f ) { eval( "function $f() {}" ); }
+foreach ( array( 'delete_metadata', 'wp_clear_scheduled_hook' ) as $f ) { eval( "function $f() {}" ); }
 define( 'WP_UNINSTALL_PLUGIN', true );
 require dirname( __DIR__ ) . '/uninstall.php';
-ok( 'uninstall: removes every option the plugin writes', array() === array_diff( array_unique( $m[1] ), $deleted ) && 5 === count( array_unique( $m[1] ) ) );
+ok( 'uninstall: removes every option the plugin writes', array() === array_diff( array_unique( $m[1] ), $deleted ) && count( array_unique( $m[1] ) ) >= 7 );
 ok( 'link: time cannot be swapped', ! TNFeed\link_valid( $s, 5, 'approve', $now + 100, $v, $now + 160 ) );
 ok( 'link: unknown action refused', ! TNFeed\link_valid( TNFeed\sig( 5, 'delete', $now, $v ), 5, 'delete', $now, $v, $now ) );
 

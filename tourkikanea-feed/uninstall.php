@@ -6,9 +6,8 @@
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
-foreach ( array( 'tn_feed_seen', 'tn_feed_primed', 'tn_feed_recent', 'tn_feed_queue', 'tn_feed_day' ) as $tn_feed_option ) {
+foreach ( array( 'tn_feed_seen', 'tn_feed_primed', 'tn_feed_recent', 'tn_feed_queue', 'tn_feed_day', 'tn_feed_lock', 'tn_feed_fail' ) as $tn_feed_option ) {
 	delete_option( $tn_feed_option );
 }
-delete_transient( 'tn_feed_lock' );
 delete_metadata( 'term', 0, 'tn_feed_image', '', true );
 wp_clear_scheduled_hook( 'tn_feed_tick' );
