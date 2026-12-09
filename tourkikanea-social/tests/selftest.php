@@ -21,6 +21,7 @@ function get_post_meta( $id, $k ) { global $meta; return isset( $meta[ $id ][ $k
 function update_post_meta( $id, $k, $v ) { global $meta; $meta[ $id ][ $k ] = $v; }
 function get_option( $k ) { global $options; return isset( $options[ $k ] ) ? $options[ $k ] : false; }
 function update_option( $k, $v ) { global $options; $options[ $k ] = $v; }
+function wp_date( $f ) { return date( $f ); }
 function get_transient( $k ) { global $transients; return isset( $transients[ $k ] ) ? $transients[ $k ] : false; }
 function set_transient( $k, $v ) { global $transients; $transients[ $k ] = $v; }
 function get_post( $id ) { return $GLOBALS['posts'][ $id ] ?? null; }
@@ -83,6 +84,16 @@ $fail = '';
 $http = array();
 TNSocial\share( 2 );
 ok( 'share: importance 1 goes nowhere', ! $http );
+
+ok( 'facebook limit: counts today', 2 === TNSocial\facebook_today() );
+$options['tn_social_fb_day'] = array( 'date' => date( 'Y-m-d' ), 'count' => 5 );
+$posts[7] = post( 7 );
+$http     = array();
+$events   = array();
+TNSocial\share( 7 );
+ok( 'facebook limit: past it, the post skips the Page only, without a retry', 3 === count( $http ) && false === strpos( implode( ' ', $http ), 'facebook' ) && ! $events && ! in_array( 'facebook', $meta[7]['tn_social_done'], true ) );
+$options['tn_social_fb_day']['date'] = '2000-01-01';
+ok( 'facebook limit: a new day starts at zero', 0 === TNSocial\facebook_today() );
 
 ok( 'threads token: from wp-config at first', 'th' === TNSocial\threads_token() );
 $options['tn_social_threads'] = array( 'base' => md5( 'th' ), 'token' => 'renewed' );
