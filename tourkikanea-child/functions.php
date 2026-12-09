@@ -441,10 +441,33 @@ add_filter( 'posts_where', function ( $where, $query ) {
 
 /** First self-hosted video file near the top of the post, or ''. YouTube/Vimeo carry their own thumbnails. */
 function tn_video_file( $post ) {
-	if ( ! tn_has_video( $post->ID ) ) {
-		return '';
+	$loc = tn_video_loc( $post->post_content );
+	return $loc && 'content_loc' === $loc[0] ? $loc[1] : '';
+}
+
+/**
+ * Where a video post's video plays, as a video sitemap wants it: array( 'content_loc', file URL ) for a
+ * self-hosted file, array( 'player_loc', player URL ) for Bunny, YouTube or Vimeo, or null when the body
+ * does not open with a video.
+ */
+function tn_video_loc( $content ) {
+	$head = substr( (string) $content, 0, 800 );
+	if ( ! tn_is_video_head( $head ) ) {
+		return null;
 	}
-	return preg_match( '/https?:\/\/[^\s"\'<>\[\]]+\.(?:mp4|webm|m4v)\b/i', substr( (string) $post->post_content, 0, 800 ), $m ) ? $m[0] : '';
+	if ( preg_match( '/https?:\/\/[^\s"\'<>\[\]]+\.(?:mp4|webm|m4v)\b/i', $head, $m ) ) {
+		return array( 'content_loc', $m[0] );
+	}
+	if ( preg_match( '~(?:player|iframe)\.mediadelivery\.net/(?:embed|play)/(\d+)/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})~i', $head, $m ) ) {
+		return array( 'player_loc', "https://player.mediadelivery.net/embed/$m[1]/" . strtolower( $m[2] ) );
+	}
+	if ( preg_match( '~(?:youtube(?:-nocookie)?\.com/(?:watch\?(?:[^\s"\'<>]*&(?:amp;)?)?v=|embed/|shorts/)|youtu\.be/)([\w-]{11})~i', $head, $m ) ) {
+		return array( 'player_loc', "https://www.youtube.com/embed/$m[1]" );
+	}
+	if ( preg_match( '~vimeo\.com/(?:video/)?(\d+)~i', $head, $m ) ) {
+		return array( 'player_loc', "https://player.vimeo.com/video/$m[1]" );
+	}
+	return null;
 }
 
 /**
@@ -568,8 +591,8 @@ function tn_query( $args ) {
 /** Primary menu: our location, else the parent's main-menu location, else top categories. */
 function tn_primary_menu() {
 	// «Βίντεο» closes the menu whatever its source; it has no page or category for Appearance → Menus to offer.
-	$videos = sprintf( '<li class="menu-item%s"><a href="%s">Βίντεο</a></li>', tn_is_videos() ? ' current-menu-item' : '', esc_url( tn_videos_url() ) );
-	$args   = array( 'container' => false, 'menu_class' => 'tn-menu', 'menu_id' => 'tn-menu', 'depth' => 1, 'fallback_cb' => false, 'items_wrap' => '<ul id="%1$s" class="%2$s">%3$s' . $videos . '</ul>' );
+	$videos = sprintf( '<li class="menu-item%s"><a href="%s">ΒΙΝΤΕΟ</a></li>', tn_is_videos() ? ' current-menu-item' : '', esc_url( tn_videos_url() ) ); // capitals, as the sections are typed in the menu
+	$args   = array( 'container' => false, 'menu_class' => 'tn-menu', 'menu_id' => 'tn-menu', 'depth' => 1, 'fallback_cb' => false, 'items_wrap' => '<ul id="%1$s" class="%2$s">%3$s' . str_replace( '%', '%%', $videos ) . '</ul>' ); // items_wrap is a sprintf format
 	$locs = get_nav_menu_locations();
 	foreach ( array( 'tn-primary', 'primary', 'menu-1', 'main-menu', 'main', 'header' ) as $loc ) {
 		if ( ! empty( $locs[ $loc ] ) && wp_get_nav_menu_object( $locs[ $loc ] ) ) {
@@ -1163,7 +1186,30 @@ add_filter( 'wp_robots', function ( $robots ) {
 	return $robots;
 } );
 
+/**
+ * <video:video> for a video post in /news.xml, or '' for other posts. Google asks for a picture, a title,
+ * a description and where the video plays; the picture is the featured image, else the site icon.
+ */
+function tn_video_xml( $post, $title, $date ) {
+	$loc   = tn_video_loc( $post->post_content );
+	$thumb = $loc ? ( get_the_post_thumbnail_url( $post, 'large' ) ?: get_site_icon_url() ) : '';
+	if ( ! $thumb ) {
+		return '';
+	}
+	$desc = tn_seo_text( has_excerpt( $post ) ? $post->post_excerpt : $post->post_content, 2000 );
+	return sprintf(
+		'<video:video><video:thumbnail_loc>%1$s</video:thumbnail_loc><video:title>%2$s</video:title><video:description>%3$s</video:description><video:%4$s>%5$s</video:%4$s><video:publication_date>%6$s</video:publication_date></video:video>',
+		esc_xml( $thumb ),
+		esc_xml( $title ),
+		esc_xml( '' !== $desc ? $desc : $title ),
+		$loc[0],
+		esc_xml( $loc[1] ),
+		esc_xml( $date )
+	);
+}
+
 // Google News sitemap at /news.xml: articles of the last two days, the only ones Google News reads.
+// Video posts also carry <video:video>, so Google can list their videos.
 // Not under a "sitemap" name, which the Google XML Sitemaps plugin claims for itself.
 add_action( 'template_redirect', function () {
 	if ( strtok( $_SERVER['REQUEST_URI'] ?? '', '?' ) !== wp_parse_url( home_url( '/news.xml' ), PHP_URL_PATH ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
@@ -1179,15 +1225,18 @@ add_action( 'template_redirect', function () {
 	status_header( 200 );
 	header( 'Content-Type: application/xml; charset=utf-8' );
 	echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-	echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' . "\n";
+	echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">' . "\n";
 	$name = esc_xml( get_bloginfo( 'name' ) );
 	foreach ( $posts as $post ) {
+		$title = html_entity_decode( wp_strip_all_tags( get_the_title( $post ) ), ENT_QUOTES, 'UTF-8' );
+		$date  = get_post_time( DATE_W3C, true, $post );
 		printf(
-			'<url><loc>%s</loc><news:news><news:publication><news:name>%s</news:name><news:language>el</news:language></news:publication><news:publication_date>%s</news:publication_date><news:title>%s</news:title></news:news></url>' . "\n",
+			'<url><loc>%s</loc><news:news><news:publication><news:name>%s</news:name><news:language>el</news:language></news:publication><news:publication_date>%s</news:publication_date><news:title>%s</news:title></news:news>%s</url>' . "\n",
 			esc_xml( get_permalink( $post ) ),
 			$name, // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above
-			esc_xml( get_post_time( DATE_W3C, true, $post ) ),
-			esc_xml( html_entity_decode( wp_strip_all_tags( get_the_title( $post ) ), ENT_QUOTES, 'UTF-8' ) )
+			esc_xml( $date ),
+			esc_xml( $title ),
+			tn_video_xml( $post, $title, $date ) // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in tn_video_xml()
 		);
 	}
 	echo '</urlset>';

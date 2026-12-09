@@ -118,6 +118,10 @@ $GLOBALS['wpdb'] = new class { public $posts = 'wp_posts'; function prepare( $q,
 ok( 'video sql: the pattern checked on MariaDB and MySQL', 'b7f73ee4eeaf5852351a446ca4994930' === md5( tn_video_where() ) );
 ok( 'old video address: first page and page 3', 1 === tn_old_videos_page( '/vinteo/' ) && 1 === tn_old_videos_page( '/vinteo' ) && 3 === tn_old_videos_page( '/vinteo/page/3/' ) );
 ok( 'old video address: other paths and a subfolder site', 0 === tn_old_videos_page( '/video/' ) && 0 === tn_old_videos_page( '/vinteo/x/' ) && 0 === tn_old_videos_page( '/a/vinteo/' ) && 2 === tn_old_videos_page( '/blog/vinteo/page/2', '/blog/' ) );
+ok( 'video loc: file', array( 'content_loc', 'https://a.gr/up/x.mp4' ) === tn_video_loc( 'https://a.gr/up/x.mp4' ) );
+ok( 'video loc: bunny play link becomes the player', array( 'player_loc', 'https://player.mediadelivery.net/embed/12345/0a1b2c3d-1111-2222-3333-444455556666' ) === tn_video_loc( 'https://iframe.mediadelivery.net/play/12345/0A1B2C3D-1111-2222-3333-444455556666' ) );
+ok( 'video loc: youtube watch, short link and vimeo', array( 'player_loc', 'https://www.youtube.com/embed/dQw4w9WgXcQ' ) === tn_video_loc( '<p>https://www.youtube.com/watch?feature=x&amp;v=dQw4w9WgXcQ</p>' ) && array( 'player_loc', 'https://www.youtube.com/embed/dQw4w9WgXcQ' ) === tn_video_loc( 'https://youtu.be/dQw4w9WgXcQ' ) && array( 'player_loc', 'https://player.vimeo.com/video/123456' ) === tn_video_loc( 'https://vimeo.com/123456' ) );
+ok( 'video loc: a post without a video', null === tn_video_loc( '<p>Δείτε <a href="https://youtu.be/dQw4w9WgXcQ">εδώ</a></p>' ) );
 echo $fails ? "
 $fails FAILED
 " : "
