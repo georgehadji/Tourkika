@@ -1012,8 +1012,8 @@ add_action( 'wp_head', function () {
 			$article['isBasedOn'] = array( '@type' => 'CreativeWork', 'publisher' => array( '@type' => 'Organization', 'name' => $src['name'] ) );
 		}
 		$graph[] = $article;
-		// Self-hosted videos: Search Console reports "No thumbnail URL provided" without this.
-		$video = tn_video_file( $post );
+		// The post's video, a file or a Bunny, YouTube or Vimeo player: Search Console reports "No thumbnail URL provided" without this.
+		$video = tn_video_loc( $post->post_content );
 		$thumb = $video ? tn_video_thumb() : '';
 		if ( $thumb ) {
 			$graph[] = array(
@@ -1022,7 +1022,7 @@ add_action( 'wp_head', function () {
 				'description'  => $d['desc'],
 				'thumbnailUrl' => array( $thumb ),
 				'uploadDate'   => $article['datePublished'],
-				'contentUrl'   => $video,
+				( 'content_loc' === $video[0] ? 'contentUrl' : 'embedUrl' ) => $video[1],
 			);
 		}
 	}
