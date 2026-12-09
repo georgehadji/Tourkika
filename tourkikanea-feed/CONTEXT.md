@@ -21,7 +21,7 @@ Rules that hold for every change:
 - Keys are constants in `wp-config.php`, never in this file.
 - A new source is a row in `SOURCES`; a new fixed rendering is a row in `GLOSSARY`.
 - State while running lives in WordPress options (`tn_feed_seen`, `tn_feed_queue`, `tn_feed_recent`, `tn_feed_day`, `tn_feed_primed`), not in files. `uninstall.php` removes them, and must list any new one.
-- Decision links expire after `LINK_TTL` and die once the post changes; `link_valid()` decides.
+- Decision links expire after `LINK_TTL` and die once the post status changes; `link_valid()` decides. Approving swaps `NOTE` for the translation and keeps edits. The posts list offers a fresh link as a row action.
 
 ## Outputs
 - The changed file, a version raise in its header, a case in `tests/selftest.php` for new logic.

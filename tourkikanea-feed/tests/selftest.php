@@ -68,14 +68,31 @@ ok( 'category: case and spaces', 7 === TNFeed\match_category( ' άμυνα ', $c
 ok( 'category: unknown falls back', 1 === TNFeed\match_category( 'Αθλητικά', $cats, 1 ) );
 ok( 'category: empty falls back', 0 === TNFeed\match_category( '', array( '' => 5 ) ) );
 
-$v = '2026-12-09 10:00:00';
+$v = 'draft';
 $s = TNFeed\sig( 5, 'approve', $now, $v );
 ok( 'sig: stable', $s === TNFeed\sig( '5', 'approve', (string) $now, $v ) );
 ok( 'sig: bound to action', $s !== TNFeed\sig( 5, 'reject', $now, $v ) );
 ok( 'sig: bound to post', $s !== TNFeed\sig( 6, 'approve', $now, $v ) );
 ok( 'link: valid when fresh', TNFeed\link_valid( $s, 5, 'approve', $now, $v, $now + 3600 ) );
 ok( 'link: expires', ! TNFeed\link_valid( $s, 5, 'approve', $now, $v, $now + TNFeed\LINK_TTL + 1 ) );
-ok( 'link: dead once the post changed', ! TNFeed\link_valid( $s, 5, 'approve', $now, '2026-12-09 11:00:00', $now + 60 ) );
+ok( 'link: dead once the status changed', ! TNFeed\link_valid( $s, 5, 'approve', $now, 'publish', $now + 60 ) );
+
+$edited = str_replace( 'Πρώτη', 'Διορθωμένη', $half );
+$added  = TNFeed\add_translation( $edited, 'Μετάφραση κειμένου' );
+ok( 'translation: replaces the note', false === strpos( $added, 'Ενημερώνεται' ) && false !== strpos( $added, '<p>Μετάφραση κειμένου</p>' ) );
+ok( 'translation: keeps edits', false !== strpos( $added, 'Διορθωμένη' ) );
+ok( 'translation: once only', $added === TNFeed\add_translation( $added, 'Μετάφραση κειμένου' ) );
+ok( 'translation: empty leaves the post', $edited === TNFeed\add_translation( $edited, '' ) );
+
+$src = file_get_contents( dirname( __DIR__ ) . '/tourkikanea-feed.php' );
+ok( 'fetch: article links use the safe request', false !== strpos( $src, "wp_safe_remote_get( \$item['link']" ) && false === strpos( $src, "wp_remote_get( \$item['link']" ) );
+preg_match_all( "#update_option\( '(tn_feed_[a-z_]+)'#", $src, $m );
+$deleted = array();
+function delete_option( $o ) { global $deleted; $deleted[] = $o; }
+foreach ( array( 'delete_transient', 'delete_metadata', 'wp_clear_scheduled_hook' ) as $f ) { eval( "function $f() {}" ); }
+define( 'WP_UNINSTALL_PLUGIN', true );
+require dirname( __DIR__ ) . '/uninstall.php';
+ok( 'uninstall: removes every option the plugin writes', array() === array_diff( array_unique( $m[1] ), $deleted ) && 5 === count( array_unique( $m[1] ) ) );
 ok( 'link: time cannot be swapped', ! TNFeed\link_valid( $s, 5, 'approve', $now + 100, $v, $now + 160 ) );
 ok( 'link: unknown action refused', ! TNFeed\link_valid( TNFeed\sig( 5, 'delete', $now, $v ), 5, 'delete', $now, $v, $now ) );
 

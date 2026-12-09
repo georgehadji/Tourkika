@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Feed
  * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, a context paragraph and a translation with an LLM. Stories from state agencies are published as a summary; the translation is added after one tap on a Telegram button. Other sources wait as drafts.
- * Version: 0.2.1
+ * Version: 0.2.2
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -155,6 +155,18 @@ function paragraphs( $text ) {
 	return $html;
 }
 
+/** Stands in the post until the translation is added; approving swaps it for the translation. */
+const NOTE = '<p><em>Ενημερώνεται: ακολουθεί η πλήρης μετάφραση.</em></p>';
+
+function translation_html( $text ) {
+	return "<h2>Η μετάφραση</h2>\n" . paragraphs( $text );
+}
+
+/** The post as it is now, edits kept, with NOTE replaced by the translation. Unchanged if NOTE is gone. */
+function add_translation( $content, $translation ) {
+	return '' === trim( (string) $translation ) ? $content : str_replace( NOTE, translation_html( $translation ), $content );
+}
+
 /**
  * Post body. $data: summary, context, translation (LLM text, escaped here because
  * it derives from third-party pages). $full adds the translation; otherwise a note
@@ -167,8 +179,8 @@ function content( array $data, $full, $source, $link ) {
 	}
 	if ( ! empty( $data['translation'] ) ) {
 		$html .= $full
-			? "<h2>Η μετάφραση</h2>\n" . paragraphs( $data['translation'] )
-			: "<p><em>Ενημερώνεται: ακολουθεί η πλήρης μετάφραση.</em></p>\n";
+			? translation_html( $data['translation'] )
+			: NOTE . "\n";
 	}
 	$html .= '<p>Πηγή: <a href="' . esc_url( $link ) . '" rel="nofollow noopener">' . esc_html( $source ) . "</a>. Η περίληψη και η μετάφραση έγιναν με αυτόματο σύστημα.</p>\n";
 	return $html;
@@ -179,8 +191,9 @@ const LINK_TTL = 7 * DAY_IN_SECONDS;
 
 /**
  * Signature for a decision link: only someone holding the link can approve or reject that post.
- * It covers when the link was made and the post's last change, so a link stops working after
- * LINK_TTL, after it has been used, and after anyone edits the post in wp-admin.
+ * It covers when the link was made and the post's status, so a link stops working after
+ * LINK_TTL and once the post is published or trashed by another route. Approving never
+ * overwrites edits (see add_translation), so editing the post does not end it.
  */
 function sig( $post_id, $do, $time, $version ) {
 	return hash_hmac( 'sha256', (int) $post_id . '|' . $do . '|' . (int) $time . '|' . $version, wp_salt( 'auth' ) );
@@ -196,7 +209,7 @@ function link_valid( $given, $post_id, $do, $time, $version, $now ) {
 function decide_url( $post_id, $do ) {
 	$time = time();
 	return add_query_arg(
-		array( 'action' => 'tn_feed_decide', 'post' => (int) $post_id, 'do' => $do, 't' => $time, 'sig' => sig( $post_id, $do, $time, get_post_field( 'post_modified_gmt', $post_id ) ) ),
+		array( 'action' => 'tn_feed_decide', 'post' => (int) $post_id, 'do' => $do, 't' => $time, 'sig' => sig( $post_id, $do, $time, get_post_status( $post_id ) ) ),
 		admin_url( 'admin-post.php' )
 	);
 }
@@ -453,15 +466,15 @@ function tick() {
 	delete_transient( 'tn_feed_lock' );
 }
 
-/** A tap on a Telegram button: approve publishes the post with its translation, reject moves it to the trash. */
+/** A tap on a Telegram button or the wp-admin row action: approve publishes the post and adds its translation, reject moves it to the trash. */
 function decide() {
 	$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification
 	$do      = isset( $_GET['do'] ) ? sanitize_key( wp_unslash( $_GET['do'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 	$given   = isset( $_GET['sig'] ) ? sanitize_text_field( wp_unslash( $_GET['sig'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 	$time    = isset( $_GET['t'] ) ? absint( $_GET['t'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification
 	$data    = json_decode( (string) get_post_meta( $post_id, 'tn_feed_data', true ), true );
-	if ( ! link_valid( $given, $post_id, $do, $time, (string) get_post_field( 'post_modified_gmt', $post_id ), time() ) || ! is_array( $data ) ) {
-		wp_die( 'Ο σύνδεσμος δεν ισχύει πια: έληξε, έχει ήδη χρησιμοποιηθεί ή το άρθρο άλλαξε. Συνεχίστε από το wp-admin.', '', array( 'response' => 403 ) );
+	if ( ! link_valid( $given, $post_id, $do, $time, (string) get_post_status( $post_id ), time() ) || ! is_array( $data ) ) {
+		wp_die( 'Ο σύνδεσμος δεν ισχύει πια: έληξε ή το άρθρο δημοσιεύτηκε ή διαγράφηκε αλλιώς. Η μετάφραση προστίθεται από το wp-admin, Άρθρα, «Προσθήκη μετάφρασης».', '', array( 'response' => 403 ) );
 	}
 	nocache_headers();
 	if ( 'reject' === $do ) {
@@ -472,7 +485,7 @@ function decide() {
 		array(
 			'ID'           => $post_id,
 			'post_status'  => 'publish',
-			'post_content' => content( $data, true, (string) get_post_meta( $post_id, 'tn_feed_source', true ), (string) get_post_meta( $post_id, 'tn_feed_link', true ) ),
+			'post_content' => wp_slash( add_translation( (string) get_post_field( 'post_content', $post_id ), isset( $data['translation'] ) ? $data['translation'] : '' ) ),
 		)
 	);
 	wp_die( 'Δημοσιεύτηκε. <a href="' . esc_url( get_permalink( $post_id ) ) . '">Δείτε το άρθρο</a>', '', array( 'response' => 200 ) );
@@ -511,6 +524,19 @@ add_action(
 			update_term_meta( $term_id, 'tn_feed_image', absint( $_POST['tn_feed_image'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		}
 	}
+);
+// Posts list: a freshly signed approve link for automatic stories still waiting for their translation or publication.
+add_filter(
+	'post_row_actions',
+	function ( $actions, $post ) {
+		$waiting = false !== strpos( $post->post_content, NOTE ) || 'draft' === $post->post_status;
+		if ( $waiting && current_user_can( 'publish_post', $post->ID ) && get_post_meta( $post->ID, 'tn_feed_data', true ) ) {
+			$actions['tn_feed_approve'] = '<a href="' . esc_url( decide_url( $post->ID, 'approve' ) ) . '">' . ( false !== strpos( $post->post_content, NOTE ) ? 'Προσθήκη μετάφρασης' : 'Δημοσίευση' ) . '</a>';
+		}
+		return $actions;
+	},
+	10,
+	2
 );
 add_action( 'tn_feed_tick', __NAMESPACE__ . '\\tick' );
 add_action( 'admin_post_tn_feed_decide', __NAMESPACE__ . '\\decide' );
