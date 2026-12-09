@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Tourkika Nea Feed
- * Description: Reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, a context paragraph and a translation with an LLM. Stories from state agencies are published as a summary; the translation is added after one tap on a Telegram button. Other sources wait as drafts.
- * Version: 0.1.0
+ * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, a context paragraph and a translation with an LLM. Stories from state agencies are published as a summary; the translation is added after one tap on a Telegram button. Other sources wait as drafts.
+ * Version: 0.2.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -12,7 +12,8 @@
  *   define( 'TN_FEED_TG_TOKEN', '...' );   // Telegram bot token (optional: without it, review drafts in wp-admin).
  *   define( 'TN_FEED_TG_CHAT', '...' );    // Telegram chat id that receives the messages.
  *   define( 'TN_FEED_DRY_RUN', false );    // Default true: everything stays a draft.
- * Optional: TN_FEED_AUTHOR (user id, default 1), TN_FEED_CATEGORY (term id), TN_FEED_DAILY_MAX (default 20),
+ * Optional: TN_FEED_AUTHOR (user id, default 1), TN_FEED_CATEGORY (fallback term id), TN_FEED_IMAGE (fallback attachment id),
+ *           TN_FEED_PER_RUN (stories written per run, default 5), TN_FEED_DAILY_MAX (default 20),
  *           TN_FEED_MODEL_CHEAP, TN_FEED_MODEL_STRONG (OpenRouter model ids).
  */
 
@@ -115,7 +116,7 @@ function list_links( $html, $base, $pattern ) {
 }
 
 /** Items not seen before and newer than $max_age seconds. $items: array of array( 'link', 'title', 'time', ... ). */
-function pick( array $items, array $seen, $now, $max_age = 43200, $limit = 60 ) {
+function pick( array $items, array $seen, $now, $max_age = 43200, $limit = 200 ) {
 	$out = array();
 	foreach ( $items as $item ) {
 		$hash = md5( $item['link'] );
@@ -131,6 +132,17 @@ function pick( array $items, array $seen, $now, $max_age = 43200, $limit = 60 ) 
 		}
 	}
 	return $out;
+}
+
+/** Term id for the category name an LLM chose: exact name, ignoring case and outer spaces; otherwise $fallback. */
+function match_category( $name, array $ids_by_name, $fallback = 0 ) {
+	$name = mb_strtolower( trim( (string) $name ) );
+	foreach ( $ids_by_name as $candidate => $id ) {
+		if ( '' !== $name && mb_strtolower( trim( (string) $candidate ) ) === $name ) {
+			return (int) $id;
+		}
+	}
+	return (int) $fallback;
 }
 
 function paragraphs( $text ) {
@@ -282,7 +294,7 @@ function scan() {
 	update_option( 'tn_feed_queue', array_slice( $queue, -50 ), false );
 }
 
-/** Takes one queued story, writes it and saves it as a post. One per tick keeps the run inside the PHP time limit. */
+/** Takes one queued story, writes it and saves it as a post. */
 function process_one() {
 	$queue = (array) get_option( 'tn_feed_queue', array() );
 	$item  = array_shift( $queue );
@@ -310,6 +322,10 @@ function process_one() {
 	foreach ( GLOSSARY as $tr => $el ) {
 		$glossary .= $tr . ' = ' . $el . '; ';
 	}
+	$categories = array();
+	foreach ( get_categories( array( 'hide_empty' => false, 'number' => 40 ) ) as $term ) {
+		$categories[ $term->name ] = $term->term_id;
+	}
 	$source = SOURCES[ $item['source'] ];
 	$data   = llm(
 		cfg( 'TN_FEED_MODEL_STRONG', 'qwen/qwen3.7-max' ),
@@ -318,6 +334,7 @@ function process_one() {
 		. '"title" (ελληνικός τίτλος έως 90 χαρακτήρες, χωρίς κεφαλαία σε όλη τη λέξη), '
 		. '"summary" (περίληψη 2 έως 4 προτάσεων με το τι έγινε, ποιος το είπε και πότε), '
 		. '"context" (2 έως 3 προτάσεις για το τι σημαίνει για την Ελλάδα· μόνο γενικά γνωστά δεδομένα, χωρίς προβλέψεις και χωρίς νέους ισχυρισμούς· κενό αν δεν υπάρχει κάτι βέβαιο να πεις), '
+		. '"category" (μία ακριβώς από τις κατηγορίες: ' . implode( ', ', array_keys( $categories ) ) . '), '
 		. ( $long ? '"translation" (πιστή πλήρης μετάφραση του άρθρου, με παραγράφους χωρισμένες με κενή γραμμή). ' : '"translation" (κενό κείμενο). ' )
 		. 'Μην προσθέτεις τίποτα που δεν υπάρχει στο άρθρο. Οι δηλώσεις προσώπων αποδίδονται πιστά και μέσα σε «». Τα τουρκικά ονόματα γράφονται με ελληνικούς χαρακτήρες. '
 		. 'Γλωσσάρι: ' . $glossary . RULE_DATA,
@@ -328,6 +345,7 @@ function process_one() {
 		log_error( 'unusable article reply: ' . $item['link'] );
 		return;
 	}
+	$category = match_category( isset( $data['category'] ) && is_string( $data['category'] ) ? $data['category'] : '', $categories, (int) cfg( 'TN_FEED_CATEGORY', 0 ) );
 	$data  = array_map( 'strval', array_intersect_key( $data, array_flip( array( 'title', 'summary', 'context', 'translation' ) ) ) );
 	$check = llm(
 		cfg( 'TN_FEED_MODEL_CHEAP', 'qwen/qwen3.7-plus' ),
@@ -343,8 +361,8 @@ function process_one() {
 		'post_status'  => $publish ? 'publish' : 'draft',
 		'post_author'  => (int) cfg( 'TN_FEED_AUTHOR', 1 ),
 	);
-	if ( cfg( 'TN_FEED_CATEGORY' ) ) {
-		$post['post_category'] = array( (int) cfg( 'TN_FEED_CATEGORY' ) );
+	if ( $category ) {
+		$post['post_category'] = array( $category );
 	}
 	$post_id = wp_insert_post( $post, true );
 	if ( is_wp_error( $post_id ) ) {
@@ -355,6 +373,11 @@ function process_one() {
 	update_post_meta( $post_id, 'tn_feed_source', $source[0] );
 	update_post_meta( $post_id, 'tn_feed_data', wp_slash( wp_json_encode( $data ) ) );
 	update_post_meta( $post_id, 'tn_original_title', sanitize_text_field( $item['title'] ) );
+	$image = $category ? (int) get_term_meta( $category, 'tn_feed_image', true ) : 0;
+	$image = $image ? $image : (int) cfg( 'TN_FEED_IMAGE', 0 );
+	if ( $image && wp_attachment_is_image( $image ) ) {
+		set_post_thumbnail( $post_id, $image );
+	}
 	if ( taxonomy_exists( 'tn_source' ) ) {
 		wp_set_object_terms( $post_id, $source[0], 'tn_source' );
 	}
@@ -397,17 +420,20 @@ function notify( $post_id, array $data, $source, $published, $verified ) {
 	}
 }
 
-/** Runs every 15 minutes. */
+/** Runs every 6 hours: one scan, then up to TN_FEED_PER_RUN stories while the time budget lasts. */
 function tick() {
 	if ( ! cfg( 'TN_FEED_KEY' ) || get_transient( 'tn_feed_lock' ) ) {
 		return;
 	}
-	set_transient( 'tn_feed_lock', 1, 10 * MINUTE_IN_SECONDS );
+	set_transient( 'tn_feed_lock', 1, 20 * MINUTE_IN_SECONDS );
 	if ( function_exists( 'set_time_limit' ) ) {
-		@set_time_limit( 420 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		@set_time_limit( 900 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 	}
+	$start = time();
 	scan();
-	process_one();
+	for ( $i = 0; $i < (int) cfg( 'TN_FEED_PER_RUN', 5 ) && time() - $start < 600; $i++ ) {
+		process_one();
+	}
 	delete_transient( 'tn_feed_lock' );
 }
 
@@ -438,15 +464,34 @@ function decide() {
 add_filter(
 	'cron_schedules',
 	function ( $schedules ) {
-		$schedules['tn_feed_15'] = array( 'interval' => 900, 'display' => 'Every 15 minutes (TN Feed)' );
+		$schedules['tn_feed_6h'] = array( 'interval' => 6 * HOUR_IN_SECONDS, 'display' => 'Every 6 hours (TN Feed)' );
 		return $schedules;
 	}
 );
 add_action(
 	'init',
 	function () {
-		if ( ! wp_next_scheduled( 'tn_feed_tick' ) ) {
-			wp_schedule_event( time() + 60, 'tn_feed_15', 'tn_feed_tick' );
+		if ( 'tn_feed_6h' !== wp_get_schedule( 'tn_feed_tick' ) ) {
+			wp_clear_scheduled_hook( 'tn_feed_tick' ); // Also moves an install of 0.1.0 off its 15-minute schedule.
+			wp_schedule_event( time() + 60, 'tn_feed_6h', 'tn_feed_tick' );
+		}
+	}
+);
+// Posts > Categories > edit: which Media Library image the automatic stories of that category get.
+add_action(
+	'category_edit_form_fields',
+	function ( $term ) {
+		echo '<tr class="form-field"><th scope="row"><label for="tn_feed_image">Εικόνα αυτόματων άρθρων</label></th><td>'
+			. '<input type="number" min="0" name="tn_feed_image" id="tn_feed_image" value="' . esc_attr( (int) get_term_meta( $term->term_id, 'tn_feed_image', true ) ) . '">'
+			. '<p class="description">Το ID μιας εικόνας από τα Πολυμέσα. Μπαίνει ως χαρακτηριστική εικόνα στα αυτόματα άρθρα αυτής της κατηγορίας. 0 για καμία.</p></td></tr>';
+	}
+);
+add_action(
+	'edited_category',
+	function ( $term_id ) {
+		// WordPress has already checked the nonce and the capability of the category form.
+		if ( isset( $_POST['tn_feed_image'] ) && current_user_can( 'manage_categories' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			update_term_meta( $term_id, 'tn_feed_image', absint( $_POST['tn_feed_image'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		}
 	}
 );

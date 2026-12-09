@@ -61,6 +61,12 @@ ok( 'links: absolute', 'https://www.msb.gov.tr/Basin-ve-Yayin/Aciklamalar/a5bc33
 ok( 'links: title cleaned', 'Tüm' === $links[1]['title'] );
 ok( 'links: source patterns compile', ! array_filter( TNFeed\SOURCES, function ( $s ) { return isset( $s[3] ) && false === @preg_match( $s[3], '' ); } ) );
 
+$cats = array( 'Άμυνα' => 7, 'Ελληνοτουρκικά' => 9 );
+ok( 'category: exact', 9 === TNFeed\match_category( 'Ελληνοτουρκικά', $cats, 1 ) );
+ok( 'category: case and spaces', 7 === TNFeed\match_category( ' άμυνα ', $cats, 1 ) );
+ok( 'category: unknown falls back', 1 === TNFeed\match_category( 'Αθλητικά', $cats, 1 ) );
+ok( 'category: empty falls back', 0 === TNFeed\match_category( '', array( '' => 5 ) ) );
+
 ok( 'sig: stable', TNFeed\sig( 5, 'approve' ) === TNFeed\sig( '5', 'approve' ) );
 ok( 'sig: bound to action', TNFeed\sig( 5, 'approve' ) !== TNFeed\sig( 5, 'reject' ) );
 ok( 'sig: bound to post', TNFeed\sig( 5, 'approve' ) !== TNFeed\sig( 6, 'approve' ) );
