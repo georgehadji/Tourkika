@@ -105,6 +105,14 @@ $GLOBALS['mod'] = '[mailpoet_form id="1"]';
 ok( 'newsletter: form shown', false !== strpos( $nl(), '<section class="tn-newsletter"' ) && false !== strpos( $nl(), '<form>f</form>' ) );
 $GLOBALS['plugin'] = false;
 ok( 'newsletter: plugin off, no raw shortcode', '' === $nl() );
+if ( ! function_exists( 'wp_json_encode' ) ) { function wp_json_encode( $d, $f = 0 ) { return json_encode( $d, $f ); } }
+ok( 'json-ld: a written </script> cannot close the tag', false === stripos( tn_json_ld( array( array( 'description' => 'a </script><script>x' ) ) ), '</script' ) );
+ok( 'views: counted', array( 5 => 2, 7 => 1 ) === tn_count_view( array( 5 => 1, 7 => 1 ), 5 ) );
+ok( 'views: new article past the limit is left out', array( 5 => 1, 7 => 1 ) === tn_count_view( array( 5 => 1, 7 => 1 ), 9, 2 ) );
+ok( 'views: known article past the limit still counts', array( 5 => 1, 7 => 2 ) === tn_count_view( array( 5 => 1, 7 => 1 ), 7, 2 ) );
+ok( 'video: link in a sentence is not a video', ! tn_video_embed( '<p>Δείτε <a href="https://www.youtube.com/watch?v=abc">το βίντεο</a> εδώ.</p>' ) && ! tn_video_embed( 'Όπως είπε στο https://youtu.be/abc χθες' ) );
+ok( 'video: link alone on a line or in a paragraph', tn_video_embed( "κείμενο\nhttps://www.youtube.com/watch?v=abc\nκι άλλο" ) && tn_video_embed( '<p>https://vimeo.com/123</p>' ) );
+ok( 'video: iframe and [embed]', tn_video_embed( '<iframe width="560" src="https://www.youtube-nocookie.com/embed/abc"></iframe>' ) && tn_video_embed( '[embed]https://youtu.be/abc[/embed]' ) );
 echo $fails ? "
 $fails FAILED
 " : "

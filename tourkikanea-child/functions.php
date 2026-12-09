@@ -329,10 +329,21 @@ function tn_wire_item() {
 	echo '</div></li>';
 }
 
+/**
+ * True when $html embeds a YouTube, Vimeo or Bunny video: its link alone on a line or in a paragraph
+ * (WordPress turns that into a player), in an iframe, or in [embed]. A link inside a sentence is only a link.
+ */
+function tn_video_embed( $html ) {
+	return (bool) preg_match(
+		'~(?:(?:^|<p[^>]*>)\s*|<iframe[^>]+src=["\']|\[embed[^\]]*\])(?:https?:)?//(?:[\w-]+\.)*(?:youtube\.com|youtube-nocookie\.com|youtu\.be|vimeo\.com|mediadelivery\.net)/[^\s<>"\'\[]*\s*(?:$|</p>|["\']|\[/embed\])~im',
+		(string) $html
+	);
+}
+
 /** True when the post opens with a video (old video posts are a bare .mp4 URL). */
 function tn_has_video( $post_id = null ) {
 	$head = substr( (string) get_post_field( 'post_content', $post_id ?: get_the_ID() ), 0, 800 );
-	return (bool) preg_match( '/\.(?:mp4|webm|m4v)\b|\[video|<video|youtube\.com|youtu\.be|vimeo\.com|mediadelivery\.net/i', $head );
+	return preg_match( '/\.(?:mp4|webm|m4v)\b|\[video|<video/i', $head ) || tn_video_embed( $head );
 }
 
 /** First self-hosted video file near the top of the post, or ''. YouTube/Vimeo carry their own thumbnails. */
@@ -486,7 +497,7 @@ function tn_page_url( $slug ) {
 function tn_content_has_lead_media( $post_id = null ) {
 	$post_id = $post_id ?: get_the_ID();
 	$head    = substr( (string) get_post_field( 'post_content', $post_id ), 0, 800 );
-	if ( preg_match( '/\[video|<video|<iframe|\[embed|youtube\.com|youtu\.be|vimeo\.com|mediadelivery\.net/i', $head ) ) {
+	if ( preg_match( '/\[video|<video|<iframe|\[embed/i', $head ) || tn_video_embed( $head ) ) {
 		return true;
 	}
 	$thumb_id = (int) get_post_thumbnail_id( $post_id );
@@ -891,11 +902,19 @@ add_action( 'wp_head', function () {
 			);
 		}
 	}
-	$out[] = '<script type="application/ld+json">' . wp_json_encode( array( '@context' => 'https://schema.org', '@graph' => $graph ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . '</script>';
+	$out[] = '<script type="application/ld+json">' . tn_json_ld( $graph ) . '</script>';
 	echo implode( "\n", $out ) . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput -- each part escaped above.
 }, 5 );
 
-// Homepage <title>: "TOURKIKANEA.GR – Ο τουρκικός Τύπος στα ελληνικά" (46 characters) instead of the 104-character tagline.
+/** The graph as JSON for a <script> tag. JSON_HEX_TAG: a "</script>" written in an article can never close the tag. */
+function tn_json_ld( array $graph ) {
+	return wp_json_encode( array( '@context' => 'https://schema.org', '@graph' => $graph ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG );
+}
+
+// Archive headings and titles carry the name alone: no "Κατηγορία:" or "Category:" in front.
+add_filter( 'get_the_archive_title_prefix', '__return_empty_string' );
+
+// Homepage <title>:"TOURKIKANEA.GR – Ο τουρκικός Τύπος στα ελληνικά" (46 characters) instead of the 104-character tagline.
 add_filter( 'document_title_parts', function ( $parts ) {
 	if ( tn_seo_plugin_active() ) {
 		return $parts;
@@ -1356,15 +1375,27 @@ add_action( 'rest_api_init', function () {
 					add_option( $key, array( $id => 1 ), '', false ); // not autoloaded
 					delete_option( tn_views_key( 8 ) );                // the window is 7 days
 				} else {
-					$counts        = (array) $counts;
-					$counts[ $id ] = ( $counts[ $id ] ?? 0 ) + 1;
-					update_option( $key, $counts, false );
+					$next = tn_count_view( (array) $counts, $id );
+					if ( $next !== $counts ) {
+						update_option( $key, $next, false );
+					}
 				}
 			}
 			return new WP_REST_Response( null, 204 );
 		},
 	) );
 } );
+
+/**
+ * A day's counts with one more view of $id. Once $max different articles have been counted, new ones
+ * are left out: requests for every article on the site cannot grow the day's record without end.
+ */
+function tn_count_view( array $counts, $id, $max = 2000 ) {
+	if ( isset( $counts[ $id ] ) || count( $counts ) < $max ) {
+		$counts[ $id ] = ( $counts[ $id ] ?? 0 ) + 1;
+	}
+	return $counts;
+}
 
 /** Post IDs ranked by their summed counts across the given day arrays (id => views). */
 function tn_rank_views( array $days ) {

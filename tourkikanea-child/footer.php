@@ -103,7 +103,9 @@
 			}
 		});
 		// No saved choice yet: keep following the device setting.
-		matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+		// Safari 13 and older have no addEventListener here; calling it would stop everything below.
+		var scheme = matchMedia('(prefers-color-scheme: dark)');
+		if (scheme.addEventListener) scheme.addEventListener('change', function (e) {
 			var saved; try { saved = localStorage.getItem('tn-theme'); } catch (err) {}
 			if (!saved) { root.dataset.theme = e.matches ? 'dark' : 'light'; sync(); }
 		});

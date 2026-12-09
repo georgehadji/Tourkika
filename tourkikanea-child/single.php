@@ -8,7 +8,7 @@ get_header();
 		while ( have_posts() ) :
 			the_post();
 			$tn_url   = rawurlencode( get_permalink() );
-			$tn_title = rawurlencode( get_the_title() );
+			$tn_title = rawurlencode( html_entity_decode( wp_strip_all_tags( get_the_title() ), ENT_QUOTES, 'UTF-8' ) ); // "–" and "&", not "&#8211;" and "&#038;", in the shared text
 			$tn_live  = (string) get_post_meta( get_the_ID(), 'tn_live', true );
 			?>
 			<article id="post-<?php the_ID(); ?>" <?php post_class( 'live' === $tn_live || 'ended' === $tn_live ? 'tn-article tn-live' : 'tn-article' ); ?> data-tn-view="<?php echo esc_url( rest_url( 'tn/v1/view/' . get_the_ID() ) ); ?>">

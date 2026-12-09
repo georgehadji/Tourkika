@@ -10,8 +10,7 @@ if ( is_search() ) {
 	$tn_title = sprintf( 'Αποτελέσματα για «%s»', get_search_query() );
 	$tn_desc  = '';
 } elseif ( is_archive() ) {
-	$tn_title = wp_strip_all_tags( get_the_archive_title() );
-	$tn_title = preg_replace( '/^[^:]+:\s*/u', '', $tn_title ); // drop "Κατηγορία:" prefix
+	$tn_title = wp_strip_all_tags( get_the_archive_title() ); // its "Κατηγορία:" prefix is dropped in functions.php
 	$tn_desc  = wp_strip_all_tags( get_the_archive_description() );
 } else {
 	$tn_title = 'Όλα τα άρθρα';
