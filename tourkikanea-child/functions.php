@@ -391,7 +391,7 @@ function tn_video_where() {
 	);
 }
 
-/* «Όλα τα βίντεο» at /vinteo/: every video post, newest first, in the same list layout as a category. */
+/* «Όλα τα βίντεο» at /video/: every video post, newest first, in the same list layout as a category. */
 
 /** True on the video archive. */
 function tn_is_videos() {
@@ -400,7 +400,7 @@ function tn_is_videos() {
 
 /** Address of the video archive, or of one of its pages. */
 function tn_videos_url( $page = 1 ) {
-	return home_url( user_trailingslashit( $page > 1 ? "vinteo/page/$page" : 'vinteo' ) );
+	return home_url( user_trailingslashit( $page > 1 ? "video/page/$page" : 'video' ) );
 }
 
 add_filter( 'query_vars', function ( $vars ) {
@@ -539,7 +539,9 @@ function tn_query( $args ) {
 
 /** Primary menu: our location, else the parent's main-menu location, else top categories. */
 function tn_primary_menu() {
-	$args = array( 'container' => false, 'menu_class' => 'tn-menu', 'menu_id' => 'tn-menu', 'depth' => 1, 'fallback_cb' => false );
+	// «Βίντεο» closes the menu whatever its source; it has no page or category for Appearance → Menus to offer.
+	$videos = sprintf( '<li class="menu-item%s"><a href="%s">Βίντεο</a></li>', tn_is_videos() ? ' current-menu-item' : '', esc_url( tn_videos_url() ) );
+	$args   = array( 'container' => false, 'menu_class' => 'tn-menu', 'menu_id' => 'tn-menu', 'depth' => 1, 'fallback_cb' => false, 'items_wrap' => '<ul id="%1$s" class="%2$s">%3$s' . $videos . '</ul>' );
 	$locs = get_nav_menu_locations();
 	foreach ( array( 'tn-primary', 'primary', 'menu-1', 'main-menu', 'main', 'header' ) as $loc ) {
 		if ( ! empty( $locs[ $loc ] ) && wp_get_nav_menu_object( $locs[ $loc ] ) ) {
@@ -549,7 +551,7 @@ function tn_primary_menu() {
 	}
 	echo '<ul id="tn-menu" class="tn-menu">';
 	wp_list_categories( array( 'include' => TN_HOME_SECTIONS, 'orderby' => 'include', 'title_li' => '', 'depth' => 1 ) );
-	echo '</ul>';
+	echo $videos . '</ul>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built above, URL escaped
 }
 
 /** Link to a published page by its address (e.g. 'contact'), or '' when there is none. */
@@ -704,12 +706,12 @@ add_action( 'init', function () {
 		'auth_callback'     => function () { return current_user_can( 'edit_posts' ); },
 	) );
 	// New /pigi/ URLs need the rewrite rules rebuilt once after this version is installed.
-	add_rewrite_rule( '^vinteo/?$', 'index.php?tn_videos=1', 'top' );
-	add_rewrite_rule( '^vinteo/page/(\d+)/?$', 'index.php?tn_videos=1&paged=$matches[1]', 'top' );
-	// New /pigi/ and /vinteo/ URLs need the rewrite rules rebuilt once after the version that adds them is installed.
-	if ( get_option( 'tn_rewrite_version' ) !== 'vinteo-1' ) {
+	add_rewrite_rule( '^video/?$', 'index.php?tn_videos=1', 'top' );
+	add_rewrite_rule( '^video/page/(\d+)/?$', 'index.php?tn_videos=1&paged=$matches[1]', 'top' );
+	// New /pigi/ and /video/ URLs need the rewrite rules rebuilt once after the version that adds them is installed.
+	if ( get_option( 'tn_rewrite_version' ) !== 'video-1' ) {
 		flush_rewrite_rules( false );
-		update_option( 'tn_rewrite_version', 'vinteo-1' );
+		update_option( 'tn_rewrite_version', 'video-1' );
 	}
 } );
 
