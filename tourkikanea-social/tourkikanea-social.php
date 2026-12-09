@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Social
  * Description: Shares each newly published post, with its link, on the Facebook Page, the Telegram channel and Threads. Automatic stories of the feed plugin below importance 2 are not shared.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -15,6 +15,8 @@
  *   define( 'TN_SOCIAL_THREADS_USER', '...' );   // Threads user id.
  *   define( 'TN_SOCIAL_THREADS_TOKEN', '...' );  // Long-lived Threads token. It expires after 60 days unless renewed:
  *                                                // the plugin renews it every week and keeps the new one in the option tn_social_threads.
+ *   define( 'TN_SOCIAL_TG_ALERT', '...' );     // Your own Telegram chat id: a network that still fails after the last try,
+ *                                                // or a failed Threads renewal, is reported there, once a day at most per network.
  * Optional: TN_SOCIAL_MIN_IMPORTANCE (default 2). Feed stories below it are not shared; posts written by hand always are.
  *
  * Sharing runs in WP-Cron shortly after publishing, so the click that publishes never waits on three networks.
@@ -71,6 +73,15 @@ function telegram_text( $title, $lead, $url ) {
 	return '<b>' . $esc( $title ) . "</b>\n\n" . $esc( $lead ) . "\n\n" . $esc( $url );
 }
 
+/** The reason of the last failed call(), for the alert. */
+function why( $set = null ) {
+	static $why = '';
+	if ( null !== $set ) {
+		$why = (string) $set;
+	}
+	return $why;
+}
+
 /** POSTs a form; the decoded reply, or null after logging why (never the token). */
 function call( $network, $url, array $form ) {
 	$reply = wp_remote_post( $url, array( 'timeout' => 20, 'body' => $form ) );
@@ -79,6 +90,7 @@ function call( $network, $url, array $form ) {
 		$why = is_wp_error( $reply ) ? $reply->get_error_message()
 			: ( $data['error']['message'] ?? $data['description'] ?? 'HTTP ' . wp_remote_retrieve_response_code( $reply ) );
 		log_error( $network . ': ' . $why );
+		why( $why );
 		return null;
 	}
 	return $data;
@@ -134,14 +146,26 @@ function renew_threads() {
 	$data  = is_wp_error( $reply ) ? null : json_decode( wp_remote_retrieve_body( $reply ), true );
 	if ( empty( $data['access_token'] ) ) {
 		log_error( 'threads: token renewal failed' );
+		alert( 'renew', 'Η ανανέωση του token του Threads απέτυχε. Το token λήγει 60 μέρες μετά την τελευταία ανανέωση: αν συνεχιστεί, βάλτε νέο στο wp-config (TN_SOCIAL_THREADS_TOKEN).' );
 		return;
 	}
 	update_option( 'tn_social_threads', array( 'base' => md5( (string) cfg( 'TN_SOCIAL_THREADS_TOKEN' ) ), 'token' => $data['access_token'] ), false );
 }
 
+/** Tells the owner on Telegram, once a day at most per subject, so a dead token does not flood the chat. */
+function alert( $subject, $text ) {
+	if ( ! cfg( 'TN_SOCIAL_TG_TOKEN' ) || ! cfg( 'TN_SOCIAL_TG_ALERT' ) || get_transient( 'tn_social_alert_' . $subject ) ) {
+		return;
+	}
+	set_transient( 'tn_social_alert_' . $subject, 1, DAY_IN_SECONDS );
+	$form = array( 'chat_id' => cfg( 'TN_SOCIAL_TG_ALERT' ), 'text' => $text, 'disable_web_page_preview' => 'true' );
+	call( 'alert', 'https://api.telegram.org/bot' . cfg( 'TN_SOCIAL_TG_TOKEN' ) . '/sendMessage', $form );
+}
+
 /**
  * Sends the post to every network it has not reached yet. tn_social_done records each success,
- * so a retry or a second publish never posts twice. A failure is retried an hour later, MAX_TRIES in all.
+ * so a retry or a second publish never posts twice. A failure is retried an hour later, MAX_TRIES in all;
+ * after the last one the owner gets an alert.
  */
 function share( $post_id, $try = 1 ) {
 	$post = get_post( $post_id );
@@ -152,20 +176,27 @@ function share( $post_id, $try = 1 ) {
 	$done   = is_array( $done ) ? $done : array();
 	$lead   = lead( $post );
 	$url    = get_permalink( $post );
-	$failed = false;
+	$errors = array();
 	foreach ( NETWORKS as $network ) {
 		if ( in_array( $network, $done, true ) ) {
 			continue;
 		}
+		why( '' );
 		$sent = call_user_func( __NAMESPACE__ . '\\' . $network, $post, $lead, $url );
 		if ( true === $sent ) {
 			$done[] = $network;
 			update_post_meta( $post_id, 'tn_social_done', $done );
+		} elseif ( false === $sent ) {
+			$errors[ $network ] = '' !== why() ? why() : 'άγνωστη';
 		}
-		$failed = $failed || false === $sent;
 	}
-	if ( $failed && $try < MAX_TRIES ) {
+	if ( $errors && $try < MAX_TRIES ) {
 		wp_schedule_single_event( time() + HOUR_IN_SECONDS, 'tn_social_share', array( (int) $post_id, $try + 1 ) );
+		return;
+	}
+	foreach ( $errors as $network => $why ) {
+		alert( $network, sprintf( 'Το άρθρο «%s» δεν μοιράστηκε στο %s μετά από %d προσπάθειες. Αιτία: %s' . "
+%s", plain( get_the_title( $post ) ), ucfirst( $network ), MAX_TRIES, $why, $url ) );
 	}
 }
 

@@ -6,7 +6,7 @@ if ( PHP_SAPI !== 'cli' ) {
 define( 'ABSPATH', __DIR__ . '/' );
 define( 'HOUR_IN_SECONDS', 3600 );
 define( 'DAY_IN_SECONDS', 86400 );
-foreach ( array( 'TN_SOCIAL_FB_PAGE' => '123', 'TN_SOCIAL_FB_TOKEN' => 'fb', 'TN_SOCIAL_TG_TOKEN' => 'tg', 'TN_SOCIAL_TG_CHANNEL' => '@ch', 'TN_SOCIAL_THREADS_USER' => '9', 'TN_SOCIAL_THREADS_TOKEN' => 'th' ) as $k => $v ) {
+foreach ( array( 'TN_SOCIAL_FB_PAGE' => '123', 'TN_SOCIAL_FB_TOKEN' => 'fb', 'TN_SOCIAL_TG_TOKEN' => 'tg', 'TN_SOCIAL_TG_CHANNEL' => '@ch', 'TN_SOCIAL_THREADS_USER' => '9', 'TN_SOCIAL_THREADS_TOKEN' => 'th', 'TN_SOCIAL_TG_ALERT' => '42' ) as $k => $v ) {
 	define( $k, $v );
 }
 foreach ( array( 'add_action', 'register_activation_hook', 'register_deactivation_hook' ) as $f ) { eval( "function $f() {}" ); }
@@ -16,18 +16,21 @@ function wp_trim_words( $t, $n = 55, $more = '…' ) {
 	$w = preg_split( '/\s+/u', trim( $t ), -1, PREG_SPLIT_NO_EMPTY );
 	return count( $w ) > $n ? implode( ' ', array_slice( $w, 0, $n ) ) . $more : implode( ' ', $w );
 }
-$meta = array(); $options = array(); $http = array(); $fail = ''; $events = array();
+$meta = array(); $options = array(); $transients = array(); $bodies = array(); $http = array(); $fail = ''; $events = array();
 function get_post_meta( $id, $k ) { global $meta; return isset( $meta[ $id ][ $k ] ) ? $meta[ $id ][ $k ] : ''; }
 function update_post_meta( $id, $k, $v ) { global $meta; $meta[ $id ][ $k ] = $v; }
 function get_option( $k ) { global $options; return isset( $options[ $k ] ) ? $options[ $k ] : false; }
 function update_option( $k, $v ) { global $options; $options[ $k ] = $v; }
+function get_transient( $k ) { global $transients; return isset( $transients[ $k ] ) ? $transients[ $k ] : false; }
+function set_transient( $k, $v ) { global $transients; $transients[ $k ] = $v; }
 function get_post( $id ) { return $GLOBALS['posts'][ $id ] ?? null; }
 function get_permalink( $p ) { return 'https://tourkikanea.gr/?p=' . $p->ID . '&x=1'; }
 function get_the_title( $p ) { return $p->post_title; }
 function is_wp_error( $r ) { return false; }
 function wp_remote_post( $url, $args ) {
-	global $http, $fail;
-	$http[] = $url;
+	global $http, $bodies, $fail;
+	$http[]   = $url;
+	$bodies[] = $args['body'];
 	$bad    = '' !== $fail && false !== strpos( $url, $fail );
 	return array( 'code' => $bad ? 400 : 200, 'body' => $bad ? '{"ok":false,"description":"bad"}' : '{"ok":true,"id":"77"}' );
 }
@@ -69,8 +72,14 @@ ok( 'share: a failure keeps the others', array( 'facebook', 'threads' ) === $met
 ok( 'share: and retries in an hour', array( array( 6, 2 ) ) === $events );
 $http   = array();
 $events = array();
+$bodies = array();
 TNSocial\share( 6, 3 );
-ok( 'share: retry sends only what is missing, and stops at the third try', 1 === count( $http ) && ! $events );
+ok( 'share: retry sends only what is missing, and stops at the third try', ! $events && false !== strpos( $http[0], 'sendMessage' ) && '@ch' === $bodies[0]['chat_id'] );
+ok( 'alert: then tells the owner why', 2 === count( $http ) && '42' === $bodies[1]['chat_id'] && false !== strpos( $bodies[1]['text'], 'Telegram μετά από 3 προσπάθειες. Αιτία: bad' ) );
+$http = array();
+TNSocial\share( 6, 3 );
+ok( 'alert: once a day per network', 1 === count( $http ) );
+$fail = '';
 $http = array();
 TNSocial\share( 2 );
 ok( 'share: importance 1 goes nowhere', ! $http );

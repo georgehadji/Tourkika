@@ -7,6 +7,9 @@
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 delete_option( 'tn_social_threads' );
+foreach ( array( 'facebook', 'telegram', 'threads', 'renew' ) as $tn_social_subject ) {
+	delete_transient( 'tn_social_alert_' . $tn_social_subject );
+}
 delete_metadata( 'post', 0, 'tn_social_done', '', true );
 wp_unschedule_hook( 'tn_social_renew' );
 wp_unschedule_hook( 'tn_social_share' );

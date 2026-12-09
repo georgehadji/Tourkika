@@ -11,8 +11,8 @@ Do NOT load: the feed plugin, except to confirm the one name this unit reads fro
 ## Process
 1. `queue()` runs on `transition_post_status`: a post that becomes published gets a WP-Cron event. Nothing is sent during the request that publishes.
 2. `share()` runs from cron. It checks `wanted()` (published post, no password, feed stories only from `TN_SOCIAL_MIN_IMPORTANCE`, default 2), builds a lead of about 40 words, and calls `facebook()`, `telegram()` and `threads()`.
-3. Each success is added to the post meta `tn_social_done`, so nothing is ever posted twice. A failed network is retried an hour later, three tries in all.
-4. `renew_threads()` runs weekly and keeps the renewed Threads token in the option `tn_social_threads`; a new token set in wp-config wins over it.
+3. Each success is added to the post meta `tn_social_done`, so nothing is ever posted twice. A failed network is retried an hour later, three tries in all. After the last one, `alert()` tells the owner on Telegram (`TN_SOCIAL_TG_ALERT`) which network failed and why, once a day at most per network.
+4. `renew_threads()` runs weekly and keeps the renewed Threads token in the option `tn_social_threads`; a new token set in wp-config wins over it. A failed renewal is alerted the same way.
 
 ## Rules
 - Tokens are constants in `wp-config.php`, never in this file, and never in a log line.
