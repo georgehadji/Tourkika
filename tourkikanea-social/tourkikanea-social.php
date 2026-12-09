@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Social
  * Description: Shares each newly published post, with its link, on the Facebook Page, the Telegram channel and Threads. Automatic stories of the feed plugin below importance 2 are not shared.
- * Version: 0.5.0
+ * Version: 0.6.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -18,11 +18,11 @@
  *   define( 'TN_SOCIAL_TG_ALERT', '...' );     // Your own Telegram chat id: a network that still fails after the last try,
  *                                                // or a failed Threads renewal, is reported there, once a day at most per network.
  * Optional: TN_SOCIAL_MIN_IMPORTANCE (default 2). Feed stories below it are not shared; posts written by hand always are.
- *           TN_SOCIAL_FB_DAILY_MAX (default 5, 0 for no limit). Posts on the Page per day, in the site's time zone;
- *           past it a post skips Facebook only, without a retry or an alert.
- *           TN_SOCIAL_FB_RESERVE (default 2). Of those, the last ones are kept for posts of importance 3
+ *           TN_SOCIAL_DAILY_MAX (default 5, 0 for no limit). Posts per day on Facebook, and separately on Threads,
+ *           in the site's time zone; past it a post skips that network only, without a retry or an alert.
+ *           TN_SOCIAL_RESERVE (default 2). Of those, the last ones are kept for posts of importance 3
  *           and posts written by hand; feed stories of importance 2 stop before them.
- *           TN_SOCIAL_FB_EVENING (default 20). From this hour, places still empty go to feed stories of
+ *           TN_SOCIAL_EVENING (default 20). From this hour, places still empty go to feed stories of
  *           importance 2: today's skipped ones, newest first, then any published that evening.
  *
  * Sharing runs in WP-Cron shortly after publishing, so the click that publishes never waits on three networks.
@@ -37,6 +37,7 @@ const THREADS     = 'https://graph.threads.net/';
 const THREADS_MAX = 500; // characters in one Threads post
 const NETWORKS    = array( 'facebook', 'telegram', 'threads' );
 const MAX_TRIES   = 3;
+const LIMITED     = array( 'facebook', 'threads' ); // networks under the daily limit
 
 function cfg( $name, $default = '' ) {
 	return defined( $name ) ? constant( $name ) : $default;
@@ -104,23 +105,42 @@ function call( $network, $url, array $form ) {
 
 /* Each network: null when it is not set up, otherwise whether the post went out. */
 
-/** Posts sent to the Page today, in the site's time zone. */
-function facebook_today() {
-	$day = get_option( 'tn_social_fb_day' );
+/** Posts sent to $network today, in the site's time zone. */
+function today( $network ) {
+	$day = get_option( 'tn_social_day_' . $network );
 	return is_array( $day ) && isset( $day['date'], $day['count'] ) && wp_date( 'Y-m-d' ) === $day['date'] ? (int) $day['count'] : 0;
 }
 
+function counted( $network ) {
+	update_option( 'tn_social_day_' . $network, array( 'date' => wp_date( 'Y-m-d' ), 'count' => today( $network ) + 1 ), false );
+}
+
+/** Whether $post fits today on $network: the reserved last places only for priority posts, or in the evening. */
+function room( $post, $network ) {
+	$max  = (int) cfg( 'TN_SOCIAL_DAILY_MAX', 5 );
+	$room = priority( $post ) || evening_now() ? $max : $max - (int) cfg( 'TN_SOCIAL_RESERVE', 2 );
+	return $max <= 0 || today( $network ) < $room;
+}
+
 function evening_now() {
-	return (int) wp_date( 'G' ) >= (int) cfg( 'TN_SOCIAL_FB_EVENING', 20 );
+	return (int) wp_date( 'G' ) >= (int) cfg( 'TN_SOCIAL_EVENING', 20 );
 }
 
 /**
  * Runs every hour; from the evening hour on, sends today's stories that the reserve kept off
- * the Page, newest first, while places are left. share() skips the networks they already reached.
+ * Facebook or Threads, newest first, while places are left. share() skips networks already reached.
  */
 function evening() {
-	$max = (int) cfg( 'TN_SOCIAL_FB_DAILY_MAX', 5 );
-	if ( $max <= 0 || ! evening_now() || facebook_today() >= $max ) {
+	$max  = (int) cfg( 'TN_SOCIAL_DAILY_MAX', 5 );
+	$open = function () use ( $max ) {
+		return (bool) array_filter(
+			LIMITED,
+			function ( $network ) use ( $max ) {
+				return today( $network ) < $max;
+			}
+		);
+	};
+	if ( $max <= 0 || ! evening_now() || ! $open() ) {
 		return;
 	}
 	$ids = get_posts(
@@ -135,11 +155,11 @@ function evening() {
 		)
 	);
 	foreach ( $ids as $id ) {
-		if ( facebook_today() >= $max ) {
+		if ( ! $open() ) {
 			return;
 		}
 		$done = get_post_meta( $id, 'tn_social_done', true );
-		if ( ! is_array( $done ) || ! in_array( 'facebook', $done, true ) ) {
+		if ( array_diff( LIMITED, is_array( $done ) ? $done : array() ) ) {
 			share( $id, MAX_TRIES );
 		}
 	}
@@ -155,15 +175,13 @@ function facebook( $post, $lead, $url ) {
 	if ( ! cfg( 'TN_SOCIAL_FB_PAGE' ) || ! cfg( 'TN_SOCIAL_FB_TOKEN' ) ) {
 		return null;
 	}
-	$max = (int) cfg( 'TN_SOCIAL_FB_DAILY_MAX', 5 );
-	$room = priority( $post ) || evening_now() ? $max : $max - (int) cfg( 'TN_SOCIAL_FB_RESERVE', 2 );
-	if ( $max > 0 && facebook_today() >= $room ) {
+	if ( ! room( $post, 'facebook' ) ) {
 		return null; // past today's limit for this post: skipped, not failed
 	}
 	$form = array( 'message' => $lead, 'link' => $url, 'access_token' => cfg( 'TN_SOCIAL_FB_TOKEN' ) );
 	$sent = null !== call( 'facebook', FACEBOOK . rawurlencode( cfg( 'TN_SOCIAL_FB_PAGE' ) ) . '/feed', $form );
 	if ( $sent ) {
-		update_option( 'tn_social_fb_day', array( 'date' => wp_date( 'Y-m-d' ), 'count' => facebook_today() + 1 ), false );
+		counted( 'facebook' );
 	}
 	return $sent;
 }
@@ -187,9 +205,16 @@ function threads( $post, $lead, $url ) {
 	if ( ! $user || '' === $token ) {
 		return null;
 	}
+	if ( ! room( $post, 'threads' ) ) {
+		return null; // past today's limit for this post: skipped, not failed
+	}
 	$base = THREADS . 'v1.0/' . rawurlencode( $user );
 	$box  = call( 'threads', $base . '/threads', array( 'media_type' => 'TEXT', 'text' => threads_text( $lead ), 'link_attachment' => $url, 'access_token' => $token ) );
-	return ! empty( $box['id'] ) && null !== call( 'threads', $base . '/threads_publish', array( 'creation_id' => $box['id'], 'access_token' => $token ) );
+	$sent = ! empty( $box['id'] ) && null !== call( 'threads', $base . '/threads_publish', array( 'creation_id' => $box['id'], 'access_token' => $token ) );
+	if ( $sent ) {
+		counted( 'threads' );
+	}
+	return $sent;
 }
 
 /** The renewed token, as long as it was renewed from the token now in wp-config; a new one there wins. */
