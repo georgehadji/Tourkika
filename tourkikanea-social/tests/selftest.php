@@ -92,6 +92,17 @@ $http     = array();
 $events   = array();
 TNSocial\share( 7 );
 ok( 'facebook limit: past it, the post skips the Page only, without a retry', 3 === count( $http ) && false === strpos( implode( ' ', $http ), 'facebook' ) && ! $events && ! in_array( 'facebook', $meta[7]['tn_social_done'], true ) );
+$options['tn_social_fb_day']['count'] = 3;
+$meta[8]['tn_feed_importance'] = '2';
+$meta[9]['tn_feed_importance'] = '3';
+$posts[8] = post( 8 );
+$posts[9] = post( 9 );
+$http     = array();
+TNSocial\share( 8 );
+ok( 'facebook reserve: importance 2 stops before the last two', false === strpos( implode( ' ', $http ), 'facebook' ) );
+$http = array();
+TNSocial\share( 9 );
+ok( 'facebook reserve: importance 3 takes one of them', false !== strpos( $http[0], 'facebook' ) && 4 === TNSocial\facebook_today() );
 $options['tn_social_fb_day']['date'] = '2000-01-01';
 ok( 'facebook limit: a new day starts at zero', 0 === TNSocial\facebook_today() );
 

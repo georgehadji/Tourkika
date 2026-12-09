@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Social
  * Description: Shares each newly published post, with its link, on the Facebook Page, the Telegram channel and Threads. Automatic stories of the feed plugin below importance 2 are not shared.
- * Version: 0.3.0
+ * Version: 0.4.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -20,6 +20,8 @@
  * Optional: TN_SOCIAL_MIN_IMPORTANCE (default 2). Feed stories below it are not shared; posts written by hand always are.
  *           TN_SOCIAL_FB_DAILY_MAX (default 5, 0 for no limit). Posts on the Page per day, in the site's time zone;
  *           past it a post skips Facebook only, without a retry or an alert.
+ *           TN_SOCIAL_FB_RESERVE (default 2). Of those, the last ones are kept for posts of importance 3
+ *           and posts written by hand; feed stories of importance 2 stop before them.
  *
  * Sharing runs in WP-Cron shortly after publishing, so the click that publishes never waits on three networks.
  */
@@ -106,13 +108,20 @@ function facebook_today() {
 	return is_array( $day ) && isset( $day['date'], $day['count'] ) && wp_date( 'Y-m-d' ) === $day['date'] ? (int) $day['count'] : 0;
 }
 
+/** Posts of importance 3, and posts written by hand, which have no importance. */
+function priority( $post ) {
+	$importance = get_post_meta( $post->ID, 'tn_feed_importance', true );
+	return '' === $importance || (int) $importance >= 3;
+}
+
 function facebook( $post, $lead, $url ) {
 	if ( ! cfg( 'TN_SOCIAL_FB_PAGE' ) || ! cfg( 'TN_SOCIAL_FB_TOKEN' ) ) {
 		return null;
 	}
 	$max = (int) cfg( 'TN_SOCIAL_FB_DAILY_MAX', 5 );
-	if ( $max > 0 && facebook_today() >= $max ) {
-		return null; // past today's limit: skipped, not failed
+	$room = priority( $post ) ? $max : $max - (int) cfg( 'TN_SOCIAL_FB_RESERVE', 2 );
+	if ( $max > 0 && facebook_today() >= $room ) {
+		return null; // past today's limit for this post: skipped, not failed
 	}
 	$form = array( 'message' => $lead, 'link' => $url, 'access_token' => cfg( 'TN_SOCIAL_FB_TOKEN' ) );
 	$sent = null !== call( 'facebook', FACEBOOK . rawurlencode( cfg( 'TN_SOCIAL_FB_PAGE' ) ) . '/feed', $form );
