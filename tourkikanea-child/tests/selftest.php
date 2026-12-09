@@ -72,6 +72,12 @@ $GLOBALS['content'] = '<p>https://www.youtube.com/watch?v=abc</p>';
 ok( 'video: youtube has no file', '' === tn_video_file( (object) array( 'ID' => 1, 'post_content' => $GLOBALS['content'] ) ) );
 $GLOBALS['content'] = '<p>κείμενο χωρίς βίντεο</p>';
 ok( 'video: none', '' === tn_video_file( (object) array( 'ID' => 1, 'post_content' => $GLOBALS['content'] ) ) );
+$g = '0d3a9c2e-1b4f-4c6a-9e8d-7f5b3a2c1d0e';
+ok( 'bunny: embed link', 0 === strpos( tn_bunny_embed( "https://iframe.mediadelivery.net/embed/12345/$g?autoplay=true" ), '<iframe class="tn-bunny" src="https://player.mediadelivery.net/embed/12345/' . $g . '?preload=false&amp;responsive=true"' ) );
+ok( 'bunny: play link', false !== strpos( tn_bunny_embed( "https://player.mediadelivery.net/play/12345/$g" ), "/embed/12345/$g?" ) );
+ok( 'bunny: other host or broken id', '' === tn_bunny_embed( "https://evil.example/embed/12345/$g" ) && '' === tn_bunny_embed( 'https://player.mediadelivery.net/embed/12345/"><script>' ) );
+$GLOBALS['content'] = "https://player.mediadelivery.net/embed/12345/$g";
+ok( 'bunny: counts as video', tn_has_video() );
 // Asides (the in-article «Διαβάστε επίσης») are not paragraphs: the ad still lands after the 3rd real one.
 $also = '<aside class="tn-readalso"><p><span>Διαβάστε επίσης</span><a href="#">x</a></p></aside>';
 ok( 'ad: aside not counted', $P( 2 ) . $also . '<p>x</p>AD' . $P( 2 ) === tn_after_paragraph( $P( 2 ) . $also . $P( 3 ), 'AD' ) );

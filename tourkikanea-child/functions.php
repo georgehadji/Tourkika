@@ -332,7 +332,7 @@ function tn_wire_item() {
 /** True when the post opens with a video (old video posts are a bare .mp4 URL). */
 function tn_has_video( $post_id = null ) {
 	$head = substr( (string) get_post_field( 'post_content', $post_id ?: get_the_ID() ), 0, 800 );
-	return (bool) preg_match( '/\.(?:mp4|webm|m4v)\b|\[video|<video|youtube\.com|youtu\.be|vimeo\.com/i', $head );
+	return (bool) preg_match( '/\.(?:mp4|webm|m4v)\b|\[video|<video|youtube\.com|youtu\.be|vimeo\.com|mediadelivery\.net/i', $head );
 }
 
 /** First self-hosted video file near the top of the post, or ''. YouTube/Vimeo carry their own thumbnails. */
@@ -342,6 +342,32 @@ function tn_video_file( $post ) {
 	}
 	return preg_match( '/https?:\/\/[^\s"\'<>\[\]]+\.(?:mp4|webm|m4v)\b/i', substr( (string) $post->post_content, 0, 800 ), $m ) ? $m[0] : '';
 }
+
+/**
+ * Bunny Stream player for a video link pasted on its own line in a post (an Embed block, or a plain
+ * paragraph), or ''. Accepts the embed and the play links of the Bunny panel. The iframe loads only
+ * near the screen, and preload=false keeps the video itself unloaded, and unbilled, until play.
+ */
+function tn_bunny_embed( $url ) {
+	if ( ! preg_match( '~^https?://(?:player|iframe)\.mediadelivery\.net/(?:embed|play)/(\d+)/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[?#/]|$)~i', trim( (string) $url ), $m ) ) {
+		return '';
+	}
+	return sprintf(
+		'<iframe class="tn-bunny" src="https://player.mediadelivery.net/embed/%s/%s?preload=false&amp;responsive=true" title="Βίντεο" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>',
+		$m[1],
+		strtolower( $m[2] )
+	);
+}
+
+add_action( 'init', function () {
+	wp_embed_register_handler(
+		'tn_bunny',
+		'#https?://(?:player|iframe)\.mediadelivery\.net/(?:embed|play)/\d+/[0-9a-f-]{36}\S*#i',
+		function ( $matches, $attr, $url ) {
+			return tn_bunny_embed( $url );
+		}
+	);
+} );
 
 /** Picture for the current post's video, the same URL in its poster and its VideoObject: the share image, else the site icon. */
 function tn_video_thumb() {
@@ -460,7 +486,7 @@ function tn_page_url( $slug ) {
 function tn_content_has_lead_media( $post_id = null ) {
 	$post_id = $post_id ?: get_the_ID();
 	$head    = substr( (string) get_post_field( 'post_content', $post_id ), 0, 800 );
-	if ( preg_match( '/\[video|<video|<iframe|\[embed|youtube\.com|youtu\.be|vimeo\.com/i', $head ) ) {
+	if ( preg_match( '/\[video|<video|<iframe|\[embed|youtube\.com|youtu\.be|vimeo\.com|mediadelivery\.net/i', $head ) ) {
 		return true;
 	}
 	$thumb_id = (int) get_post_thumbnail_id( $post_id );
