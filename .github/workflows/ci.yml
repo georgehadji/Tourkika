@@ -19,5 +19,7 @@ jobs:
         run: php neural-optimizer-lite/tests/selftest.php
       - name: Feed plugin self-test
         run: php tourkikanea-feed/tests/selftest.php
+      - name: Social plugin self-test
+        run: php tourkikanea-social/tests/selftest.php
       - name: Theme self-test
         run: php tourkikanea-child/tests/selftest.php

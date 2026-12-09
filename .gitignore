@@ -10,5 +10,6 @@
 !/CONTEXT.md
 !/.gitattributes
 !/tourkikanea-feed/
+!/tourkikanea-social/
 !/docs/
 .ruff_cache/

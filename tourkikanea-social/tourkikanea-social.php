@@ -1,0 +1,197 @@
+<?php
+/**
+ * Plugin Name: Tourkika Nea Social
+ * Description: Shares each newly published post, with its link, on the Facebook Page, the Telegram channel and Threads. Automatic stories of the feed plugin below importance 2 are not shared.
+ * Version: 0.1.0
+ * Requires at least: 6.0
+ * Requires PHP: 7.4
+ * License: GPL-2.0-or-later
+ *
+ * Set in wp-config.php (never in this file). A network whose constants are missing is skipped.
+ *   define( 'TN_SOCIAL_FB_PAGE', '...' );        // Facebook Page id.
+ *   define( 'TN_SOCIAL_FB_TOKEN', '...' );       // Page access token that does not expire.
+ *   define( 'TN_SOCIAL_TG_TOKEN', '...' );       // Telegram bot token. The bot must be an admin of the channel.
+ *   define( 'TN_SOCIAL_TG_CHANNEL', '@...' );    // Channel username, or its numeric id.
+ *   define( 'TN_SOCIAL_THREADS_USER', '...' );   // Threads user id.
+ *   define( 'TN_SOCIAL_THREADS_TOKEN', '...' );  // Long-lived Threads token. It expires after 60 days unless renewed:
+ *                                                // the plugin renews it every week and keeps the new one in the option tn_social_threads.
+ * Optional: TN_SOCIAL_MIN_IMPORTANCE (default 2). Feed stories below it are not shared; posts written by hand always are.
+ *
+ * Sharing runs in WP-Cron shortly after publishing, so the click that publishes never waits on three networks.
+ */
+
+namespace TNSocial;
+
+defined( 'ABSPATH' ) || exit;
+
+const FACEBOOK    = 'https://graph.facebook.com/v27.0/';
+const THREADS     = 'https://graph.threads.net/';
+const THREADS_MAX = 500; // characters in one Threads post
+const NETWORKS    = array( 'facebook', 'telegram', 'threads' );
+const MAX_TRIES   = 3;
+
+function cfg( $name, $default = '' ) {
+	return defined( $name ) ? constant( $name ) : $default;
+}
+
+function log_error( $message ) {
+	error_log( '[tn-social] ' . $message ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+}
+
+/** Text without tags, shortcodes, entities or runs of space; neighbouring paragraphs stay apart. */
+function plain( $html ) {
+	$text = wp_strip_all_tags( strip_shortcodes( preg_replace( '/>\s*</', '> <', (string) $html ) ) );
+	return trim( preg_replace( '/\s+/u', ' ', html_entity_decode( $text, ENT_QUOTES, 'UTF-8' ) ) );
+}
+
+/** A short lead: the excerpt, or the opening of the text, or at least the title. */
+function lead( $post ) {
+	$lead = wp_trim_words( plain( '' !== $post->post_excerpt ? $post->post_excerpt : $post->post_content ), 40, '…' );
+	return '' !== $lead ? $lead : plain( get_the_title( $post ) );
+}
+
+/** Published posts without a password; feed stories only from TN_SOCIAL_MIN_IMPORTANCE up. */
+function wanted( $post ) {
+	if ( 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password ) {
+		return false;
+	}
+	$importance = get_post_meta( $post->ID, 'tn_feed_importance', true );
+	return '' === $importance || (int) $importance >= (int) cfg( 'TN_SOCIAL_MIN_IMPORTANCE', 2 );
+}
+
+function threads_text( $lead ) {
+	return mb_strlen( $lead ) > THREADS_MAX ? mb_substr( $lead, 0, THREADS_MAX - 1 ) . '…' : $lead;
+}
+
+/** Title in bold, the lead, then the link, whose preview Telegram shows. */
+function telegram_text( $title, $lead, $url ) {
+	$esc = function ( $s ) {
+		return htmlspecialchars( $s, ENT_NOQUOTES, 'UTF-8' );
+	};
+	return '<b>' . $esc( $title ) . "</b>\n\n" . $esc( $lead ) . "\n\n" . $esc( $url );
+}
+
+/** POSTs a form; the decoded reply, or null after logging why (never the token). */
+function call( $network, $url, array $form ) {
+	$reply = wp_remote_post( $url, array( 'timeout' => 20, 'body' => $form ) );
+	$data  = is_wp_error( $reply ) ? null : json_decode( wp_remote_retrieve_body( $reply ), true );
+	if ( is_wp_error( $reply ) || 200 !== (int) wp_remote_retrieve_response_code( $reply ) || ! is_array( $data ) ) {
+		$why = is_wp_error( $reply ) ? $reply->get_error_message()
+			: ( $data['error']['message'] ?? $data['description'] ?? 'HTTP ' . wp_remote_retrieve_response_code( $reply ) );
+		log_error( $network . ': ' . $why );
+		return null;
+	}
+	return $data;
+}
+
+/* Each network: null when it is not set up, otherwise whether the post went out. */
+
+function facebook( $post, $lead, $url ) {
+	if ( ! cfg( 'TN_SOCIAL_FB_PAGE' ) || ! cfg( 'TN_SOCIAL_FB_TOKEN' ) ) {
+		return null;
+	}
+	$form = array( 'message' => $lead, 'link' => $url, 'access_token' => cfg( 'TN_SOCIAL_FB_TOKEN' ) );
+	return null !== call( 'facebook', FACEBOOK . rawurlencode( cfg( 'TN_SOCIAL_FB_PAGE' ) ) . '/feed', $form );
+}
+
+function telegram( $post, $lead, $url ) {
+	if ( ! cfg( 'TN_SOCIAL_TG_TOKEN' ) || ! cfg( 'TN_SOCIAL_TG_CHANNEL' ) ) {
+		return null;
+	}
+	$form = array(
+		'chat_id'    => cfg( 'TN_SOCIAL_TG_CHANNEL' ),
+		'text'       => telegram_text( plain( get_the_title( $post ) ), $lead, $url ),
+		'parse_mode' => 'HTML',
+	);
+	return null !== call( 'telegram', 'https://api.telegram.org/bot' . cfg( 'TN_SOCIAL_TG_TOKEN' ) . '/sendMessage', $form );
+}
+
+/** Threads publishes in two steps: a container, then its publication. */
+function threads( $post, $lead, $url ) {
+	$user  = cfg( 'TN_SOCIAL_THREADS_USER' );
+	$token = threads_token();
+	if ( ! $user || '' === $token ) {
+		return null;
+	}
+	$base = THREADS . 'v1.0/' . rawurlencode( $user );
+	$box  = call( 'threads', $base . '/threads', array( 'media_type' => 'TEXT', 'text' => threads_text( $lead ), 'link_attachment' => $url, 'access_token' => $token ) );
+	return ! empty( $box['id'] ) && null !== call( 'threads', $base . '/threads_publish', array( 'creation_id' => $box['id'], 'access_token' => $token ) );
+}
+
+/** The renewed token, as long as it was renewed from the token now in wp-config; a new one there wins. */
+function threads_token() {
+	$base  = (string) cfg( 'TN_SOCIAL_THREADS_TOKEN' );
+	$saved = get_option( 'tn_social_threads' );
+	return is_array( $saved ) && isset( $saved['base'], $saved['token'] ) && md5( $base ) === $saved['base'] ? $saved['token'] : $base;
+}
+
+function renew_threads() {
+	$token = threads_token();
+	if ( '' === $token ) {
+		return;
+	}
+	$reply = wp_remote_get( THREADS . 'refresh_access_token?grant_type=th_refresh_token&access_token=' . rawurlencode( $token ), array( 'timeout' => 20 ) );
+	$data  = is_wp_error( $reply ) ? null : json_decode( wp_remote_retrieve_body( $reply ), true );
+	if ( empty( $data['access_token'] ) ) {
+		log_error( 'threads: token renewal failed' );
+		return;
+	}
+	update_option( 'tn_social_threads', array( 'base' => md5( (string) cfg( 'TN_SOCIAL_THREADS_TOKEN' ) ), 'token' => $data['access_token'] ), false );
+}
+
+/**
+ * Sends the post to every network it has not reached yet. tn_social_done records each success,
+ * so a retry or a second publish never posts twice. A failure is retried an hour later, MAX_TRIES in all.
+ */
+function share( $post_id, $try = 1 ) {
+	$post = get_post( $post_id );
+	if ( ! $post || ! wanted( $post ) ) {
+		return;
+	}
+	$done   = get_post_meta( $post_id, 'tn_social_done', true );
+	$done   = is_array( $done ) ? $done : array();
+	$lead   = lead( $post );
+	$url    = get_permalink( $post );
+	$failed = false;
+	foreach ( NETWORKS as $network ) {
+		if ( in_array( $network, $done, true ) ) {
+			continue;
+		}
+		$sent = call_user_func( __NAMESPACE__ . '\\' . $network, $post, $lead, $url );
+		if ( true === $sent ) {
+			$done[] = $network;
+			update_post_meta( $post_id, 'tn_social_done', $done );
+		}
+		$failed = $failed || false === $sent;
+	}
+	if ( $failed && $try < MAX_TRIES ) {
+		wp_schedule_single_event( time() + HOUR_IN_SECONDS, 'tn_social_share', array( (int) $post_id, $try + 1 ) );
+	}
+}
+
+/** Publishing only queues the post; share() runs on the next cron. */
+function queue( $new, $old, $post ) {
+	if ( 'publish' === $new && 'publish' !== $old && 'post' === $post->post_type ) {
+		wp_schedule_single_event( time(), 'tn_social_share', array( (int) $post->ID ) );
+	}
+}
+
+add_action( 'transition_post_status', __NAMESPACE__ . '\queue', 10, 3 );
+add_action( 'tn_social_share', __NAMESPACE__ . '\share', 10, 2 );
+add_action( 'tn_social_renew', __NAMESPACE__ . '\renew_threads' );
+
+register_activation_hook(
+	__FILE__,
+	function () {
+		if ( ! wp_next_scheduled( 'tn_social_renew' ) ) {
+			wp_schedule_event( time() + DAY_IN_SECONDS, 'weekly', 'tn_social_renew' );
+		}
+	}
+);
+register_deactivation_hook(
+	__FILE__,
+	function () {
+		wp_unschedule_hook( 'tn_social_renew' );
+		wp_unschedule_hook( 'tn_social_share' );
+	}
+);

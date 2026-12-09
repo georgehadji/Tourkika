@@ -1,6 +1,6 @@
 # Workspace contract
 
-Four units, each released on its own. They are parallel, not a sequence, so the folders carry no numbers. Do not rename a unit folder: its name is the theme or plugin slug that the live site has active.
+Five units, each released on its own. They are parallel, not a sequence, so the folders carry no numbers. Do not rename a unit folder: its name is the theme or plugin slug that the live site has active.
 
 ## Units
 
@@ -8,6 +8,7 @@ Four units, each released on its own. They are parallel, not a sequence, so the 
 |---|---|---|---|
 | `tourkikanea-child/` | child theme of DNews | `style.css` header | `php tourkikanea-child/tests/selftest.php` |
 | `tourkikanea-feed/` | plugin | `tourkikanea-feed.php` header | `php tourkikanea-feed/tests/selftest.php` |
+| `tourkikanea-social/` | plugin | `tourkikanea-social.php` header | `php tourkikanea-social/tests/selftest.php` |
 | `neural-optimizer-lite/` | plugin | `neural-optimizer-lite.php` header | `php neural-optimizer-lite/tests/selftest.php` |
 | `Linchpin-next/Linchpin-next/` | plugin | `linchpin.php` header | `php Linchpin-next/Linchpin-next/tests/selftest.php` |
 
