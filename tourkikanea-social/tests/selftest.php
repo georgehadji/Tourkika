@@ -122,6 +122,15 @@ $hour = 10;
 $options['tn_social_day_facebook']['date'] = '2000-01-01';
 ok( 'limit: a new day starts at zero', 0 === TNSocial\today( 'facebook' ) );
 
+$events = array();
+$at     = strtotime( '2026-12-09 12:00:00 UTC' );
+ok( 'fresh: published now, or not dated yet', TNSocial\fresh( post( 1, array( 'post_date_gmt' => '2026-12-09 11:00:00' ) ), $at ) && TNSocial\fresh( post( 1, array( 'post_date_gmt' => '0000-00-00 00:00:00' ) ), $at ) );
+ok( 'fresh: an old post back from draft is not', ! TNSocial\fresh( post( 1, array( 'post_date_gmt' => '2026-11-01 09:00:00' ) ), $at ) );
+TNSocial\queue( 'publish', 'draft', post( 11, array( 'post_date_gmt' => '2020-01-01 00:00:00' ) ) );
+ok( 'queue: an old post is not shared again', ! $events );
+TNSocial\queue( 'publish', 'draft', post( 11, array( 'post_date_gmt' => gmdate( 'Y-m-d H:i:s' ) ) ) );
+ok( 'queue: a new one is', array( array( 11 ) ) === $events );
+
 ok( 'threads token: from wp-config at first', 'th' === TNSocial\threads_token() );
 $options['tn_social_threads'] = array( 'base' => md5( 'th' ), 'token' => 'renewed' );
 ok( 'threads token: renewed one used', 'renewed' === TNSocial\threads_token() );

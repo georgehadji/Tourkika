@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Social
  * Description: Shares each newly published post, with its link, on the Facebook Page, the Telegram channel and Threads. Automatic stories of the feed plugin below importance 2 are not shared.
- * Version: 0.6.0
+ * Version: 0.6.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -24,6 +24,8 @@
  *           and posts written by hand; feed stories of importance 2 stop before them.
  *           TN_SOCIAL_EVENING (default 20). From this hour, places still empty go to feed stories of
  *           importance 2: today's skipped ones, newest first, then any published that evening.
+ * A post whose date is more than a day old is not shared when it is published: an old post coming
+ * back from draft, or a new one you dated in the past.
  *
  * Sharing runs in WP-Cron shortly after publishing, so the click that publishes never waits on three networks.
  */
@@ -287,9 +289,18 @@ function share( $post_id, $try = 1 ) {
 	}
 }
 
+/**
+ * A first publication, not an old post that went to draft and back: its date is within the last day.
+ * A date WordPress has not filled in yet counts as new.
+ */
+function fresh( $post, $now ) {
+	$time = strtotime( $post->post_date_gmt . ' UTC' );
+	return false === $time || $time <= 0 || $now - $time < DAY_IN_SECONDS;
+}
+
 /** Publishing only queues the post; share() runs on the next cron. */
 function queue( $new, $old, $post ) {
-	if ( 'publish' === $new && 'publish' !== $old && 'post' === $post->post_type ) {
+	if ( 'publish' === $new && 'publish' !== $old && 'post' === $post->post_type && fresh( $post, time() ) ) {
 		wp_schedule_single_event( time(), 'tn_social_share', array( (int) $post->ID ) );
 	}
 }
