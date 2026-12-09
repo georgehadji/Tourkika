@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Linchpin
  * Description: Small, no-settings hardening for tourkikanea.gr: hides usernames, rate-limits logins, hides the WordPress version, locks MCP REST routes to editors, sends security headers, blocks automated comment spam, turns off XML-RPC logins, disables the admin file editor.
- * Version: 0.5.0
+ * Version: 0.5.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Linchpin Security
@@ -96,10 +96,20 @@ function filter_sitemap_provider( $provider, $name ) {
  * shortcut: trusts X-Real-IP, then the last X-Forwarded-For hop, from a local proxy.
  * A proxy that passes these headers through unchanged lets clients fake them;
  * then make the proxy overwrite X-Real-IP.
+ *
+ * Behind a CDN, REMOTE_ADDR is the CDN's public address and every visitor shares its few
+ * addresses. Then name the header the CDN sets, in wp-config.php:
+ *   define( 'LINCHPIN_IP_HEADER', 'HTTP_CF_CONNECTING_IP' ); // Cloudflare
+ * Define it only while the server accepts visits through the CDN alone: on a server that can
+ * also be reached directly, a client could send that header itself and dodge the lockout.
  */
 function client_ip() {
-	$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '';
-	if ( filter_var( $ip, FILTER_VALIDATE_IP ) && ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+	$ip     = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '';
+	$header = defined( 'LINCHPIN_IP_HEADER' ) ? (string) LINCHPIN_IP_HEADER : '';
+	$named  = '' !== $header && isset( $_SERVER[ $header ] ) ? trim( (string) $_SERVER[ $header ] ) : '';
+	if ( filter_var( $named, FILTER_VALIDATE_IP ) ) {
+		$ip = $named;
+	} elseif ( filter_var( $ip, FILTER_VALIDATE_IP ) && ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
 		$hops = isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? explode( ',', (string) $_SERVER['HTTP_X_FORWARDED_FOR'] ) : array();
 		foreach ( array( isset( $_SERVER['HTTP_X_REAL_IP'] ) ? $_SERVER['HTTP_X_REAL_IP'] : '', end( $hops ) ) as $forwarded ) {
 			$forwarded = trim( (string) $forwarded );
@@ -173,13 +183,32 @@ function check_lockout( $user ) {
 	return $user;
 }
 
-/** lostpassword_post: cap reset-email requests per IP; an added error stops the email. */
-function limit_lost_password( $errors ) {
+/**
+ * Should a reset request get the "check your email" page although no account matched?
+ * Yes when the only thing wrong is the unknown name or address, so the form cannot confirm
+ * which usernames exist. An empty field still shows its error.
+ */
+function hides_unknown_user( array $codes, $has_user ) {
+	return ! $has_user && ! array_diff( $codes, array( 'invalid_email', 'invalidcombo' ) );
+}
+
+/**
+ * lostpassword_post: cap reset-email requests per IP; an added error stops the email.
+ * On wp-login.php, a request for an account that does not exist ends on the same page as a real one.
+ * shortcut: a real account still answers a little later, because the email is sent first.
+ */
+function limit_lost_password( $errors, $user_data = null ) {
 	$key = 'linchpin_lp_' . md5( client_ip() );
 	$n   = (int) get_transient( $key ) + 1;
 	set_transient( $key, $n, LOCKOUT_SECONDS );
 	if ( $n > MAX_FAILS && $errors instanceof \WP_Error ) {
 		$errors->add( 'linchpin_locked', lockout_message() );
+		return;
+	}
+	$codes = $errors instanceof \WP_Error ? $errors->get_error_codes() : array();
+	if ( isset( $GLOBALS['pagenow'] ) && 'wp-login.php' === $GLOBALS['pagenow'] && hides_unknown_user( $codes, (bool) $user_data ) ) {
+		wp_safe_redirect( 'wp-login.php?checkemail=confirm' );
+		exit;
 	}
 }
 
@@ -343,7 +372,7 @@ add_filter( 'oembed_response_data', __NAMESPACE__ . '\\filter_oembed_data' );
 add_filter( 'wp_sitemaps_add_provider', __NAMESPACE__ . '\\filter_sitemap_provider', 10, 2 );
 add_filter( 'the_author', __NAMESPACE__ . '\\filter_feed_author' );
 add_filter( 'comment_class', __NAMESPACE__ . '\\filter_comment_class' );
-add_action( 'lostpassword_post', __NAMESPACE__ . '\\limit_lost_password' );
+add_action( 'lostpassword_post', __NAMESPACE__ . '\\limit_lost_password', 10, 2 );
 
 add_action( 'wp_login_failed', __NAMESPACE__ . '\\record_failure' );
 add_filter( 'authenticate', __NAMESPACE__ . '\\skip_password_check', 1 );

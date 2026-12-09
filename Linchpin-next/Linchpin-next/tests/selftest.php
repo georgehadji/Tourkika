@@ -139,6 +139,8 @@ for ( $i = 0; $i < Linchpin\MAX_FAILS + 2; $i++ ) {
 	$blocked += in_array( 'linchpin_locked', $e->get_error_codes(), true ) ? 1 : 0;
 }
 check( 'lost password: first 5 allowed, then blocked', 2 === $blocked );
+check( 'lost password: an unknown account gets the same answer as a real one', Linchpin\hides_unknown_user( array(), false ) && Linchpin\hides_unknown_user( array( 'invalid_email' ), false ) );
+check( 'lost password: a real account, an empty field or a lockout go on as before', ! Linchpin\hides_unknown_user( array(), true ) && ! Linchpin\hides_unknown_user( array( 'empty_username' ), false ) && ! Linchpin\hides_unknown_user( array( 'linchpin_locked' ), false ) );
 
 /* feed author + comment classes */
 $GLOBALS['is_feed'] = true;
@@ -177,6 +179,13 @@ $_SERVER['REMOTE_ADDR']    = '203.0.113.9';
 $_SERVER['HTTP_X_REAL_IP'] = '1.1.1.1';
 check( 'public REMOTE_ADDR: forwarded header ignored', '203.0.113.9' === Linchpin\client_ip() );
 unset( $_SERVER['HTTP_X_REAL_IP'] );
+$_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.44';
+check( 'cdn: its header is ignored until wp-config names it', '203.0.113.9' === Linchpin\client_ip() );
+define( 'LINCHPIN_IP_HEADER', 'HTTP_CF_CONNECTING_IP' );
+check( 'cdn: the named header gives the visitor behind a public address', '198.51.100.44' === Linchpin\client_ip() );
+$_SERVER['HTTP_CF_CONNECTING_IP'] = 'garbage';
+check( 'cdn: a bad value falls back to REMOTE_ADDR', '203.0.113.9' === Linchpin\client_ip() );
+unset( $_SERVER['HTTP_CF_CONNECTING_IP'] );
 
 /* lockout length, repeat offenders, no hashing while locked */
 $_SERVER['REMOTE_ADDR'] = '198.51.100.200';
