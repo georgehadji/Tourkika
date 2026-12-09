@@ -417,6 +417,20 @@ add_action( 'template_redirect', function () {
 	}
 }, 0 );
 
+// /video/ in sitemap.xml, dated by its newest video. The Google XML Sitemaps plugin calls this while it builds the map;
+// its versions spell the two methods GetInstance/AddUrl or get_instance/add_url, so both are tried.
+add_action( 'sm_buildmap', function () {
+	$ids = tn_video_ids();
+	if ( ! $ids || ! class_exists( 'GoogleSitemapGenerator' ) ) { // an empty archive stays out
+		return;
+	}
+	$map = method_exists( 'GoogleSitemapGenerator', 'get_instance' ) ? GoogleSitemapGenerator::get_instance() : GoogleSitemapGenerator::GetInstance();
+	$add = $map && method_exists( $map, 'add_url' ) ? 'add_url' : 'AddUrl';
+	if ( $map && method_exists( $map, $add ) ) {
+		$map->$add( tn_videos_url(), (int) get_post_time( 'U', true, $ids[0] ), 'daily', 0.6 );
+	}
+} );
+
 add_filter( 'query_vars', function ( $vars ) {
 	$vars[] = 'tn_videos';
 	return $vars;
