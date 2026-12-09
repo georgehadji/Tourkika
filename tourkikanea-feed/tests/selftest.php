@@ -84,6 +84,7 @@ ok( 'claim: a story past MAX_TRIES is dropped', 'b' === $it['link'] && 1 === cou
 ok( 'claim: empty queue', array( null, array() ) === TNFeed\claim( array() ) );
 
 $src = file_get_contents( dirname( __DIR__ ) . '/tourkikanea-feed.php' );
+ok( 'style: the faithfulness check judges the same rules', 1 === substr_count( $src, "'Οι κανόνες του συντάκτη: ' . STYLE . RULE_DATA" ) );
 ok( 'style: the writer prompt carries the humanizer rules', 1 === substr_count( $src, ". STYLE . 'Γλωσσάρι: '" ) && false !== strpos( TNFeed\STYLE, 'ίδια ένταση με το πρωτότυπο' ) );
 ok( 'fetch: every page read goes through the safe, size-capped request', false !== strpos( $src, "return wp_safe_remote_get( \$url, array( 'timeout' => 20, 'limit_response_size' => MAX_PAGE_BYTES" ) && false === strpos( $src, 'wp_remote_get(' ) );
 preg_match_all( "#update_option\( '(tn_feed_[a-z_]+)'#", $src, $m );

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Feed
  * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, as long as the story is important, plus a context paragraph, with an LLM. No translation. Stories from state agencies are published when the summary passes a faithfulness check; other sources wait as drafts for one tap on a Telegram button.
- * Version: 0.3.1
+ * Version: 0.3.2
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -491,11 +491,14 @@ function process_one() {
 	$check      = llm(
 		cfg( 'TN_FEED_MODEL_CHEAP', 'qwen/qwen3.7-plus' ),
 		'Ελέγχεις ελληνικό τίτλο, περίληψη και πλαίσιο απέναντι στο ξενόγλωσσο πρωτότυπο. Απάντησε μόνο με JSON: {"ok":true} αν κάθε ισχυρισμός, όνομα, αριθμός και δήλωση του τίτλου και της περίληψης υπάρχει στο πρωτότυπο, '
-		. 'και το πλαίσιο δεν λέει για το γεγονός τίποτα που δεν υπάρχει στο πρωτότυπο και δεν κάνει προβλέψεις (γενικά γνωστό ιστορικό υπόβαθρο επιτρέπεται), αλλιώς {"ok":false}. ' . RULE_DATA,
+		. 'το πλαίσιο δεν λέει για το γεγονός τίποτα που δεν υπάρχει στο πρωτότυπο και δεν κάνει προβλέψεις (γενικά γνωστό ιστορικό υπόβαθρο επιτρέπεται), '
+		. 'και το κείμενο τηρεί τους κανόνες γραφής που δόθηκαν στον συντάκτη και ακολουθούν. Αλλιώς {"ok":false,"why":"η αιτία σε μία σύντομη ελληνική πρόταση"}. '
+		. 'Οι κανόνες του συντάκτη: ' . STYLE . RULE_DATA,
 		"ΠΡΩΤΟΤΥΠΟ:\n{$text}\n\nΤΙΤΛΟΣ: {$data['title']}\nΠΕΡΙΛΗΨΗ: {$data['summary']}\nΠΛΑΙΣΙΟ: {$data['context']}",
 		60
 	);
 	$verified = is_array( $check ) && isset( $check['ok'] ) && true === $check['ok'];
+	$why      = $verified ? '' : ( is_array( $check ) && ! empty( $check['why'] ) && is_string( $check['why'] ) ? sanitize_text_field( mb_substr( $check['why'], 0, 200 ) ) : 'ο έλεγχος δεν έδωσε αιτία' );
 	$publish  = $source[2] && $verified && ! cfg( 'TN_FEED_DRY_RUN', true );
 	$post     = array(
 		'post_title'   => sanitize_text_field( $data['title'] ),
@@ -527,13 +530,14 @@ function process_one() {
 	}
 	++$day['n'];
 	update_option( 'tn_feed_day', $day, false );
-	notify( $post_id, $data, $source[0], $importance, $publish, $verified );
+	notify( $post_id, $data, $source[0], $importance, $publish, $why );
 	return true;
 }
 
 /** Telegram message with the decision buttons. The links sit only in buttons: Telegram fetches links found in message text to build a preview, and that fetch would act as a tap. */
-function notify( $post_id, array $data, $source, $importance, $published, $verified ) {
-	$state   = $published ? 'ΔΗΜΟΣΙΕΥΤΗΚΕ' : ( $verified ? 'ΠΡΟΧΕΙΡΟ' : 'ΠΡΟΧΕΙΡΟ, ο έλεγχος πιστότητας απέτυχε' );
+/** $why: why the check failed, '' if it passed. */
+function notify( $post_id, array $data, $source, $importance, $published, $why ) {
+	$state   = $published ? 'ΔΗΜΟΣΙΕΥΤΗΚΕ' : ( '' === $why ? 'ΠΡΟΧΕΙΡΟ' : 'ΠΡΟΧΕΙΡΟ, ο έλεγχος απέτυχε: ' . $why );
 	$buttons = array( array( 'text' => $published ? 'Απόσυρση' : 'Απόρριψη', 'url' => decide_url( $post_id, 'reject' ) ) );
 	if ( ! $published ) {
 		array_unshift( $buttons, array( 'text' => 'Δημοσίευση', 'url' => decide_url( $post_id, 'approve' ) ) );
