@@ -83,7 +83,16 @@ list( $it, $q3 ) = TNFeed\claim( array( array( 'link' => 'a', 'tries' => TNFeed\
 ok( 'claim: a story past MAX_TRIES is dropped', 'b' === $it['link'] && 1 === count( $q3 ) );
 ok( 'claim: empty queue', array( null, array() ) === TNFeed\claim( array() ) );
 
+ok( 'source: a queued story keeps its own name and trust', array( 'Σαμπάχ', false ) === TNFeed\source_of( array( 'name' => 'Σαμπάχ', 'trusted' => false, 'source' => 0 ) ) );
+ok( 'source: a story queued before 0.3.3 is read by its place', array( TNFeed\SOURCES[0][0], true ) === TNFeed\source_of( array( 'source' => 0 ) ) );
+ok( 'source: unknown place is untrusted', array( '', false ) === TNFeed\source_of( array( 'source' => 999 ) ) );
+$draft = (object) array( 'post_name' => '', 'post_date_gmt' => '0000-00-00 00:00:00' );
+ok( 'publish: a draft gets its slug and both dates', array( 'post_name' => 'titlos', 'post_date' => 'L', 'post_date_gmt' => 'G' ) === TNFeed\publish_fields( $draft, 'titlos', 'L', 'G' ) );
+$dated = (object) array( 'post_name' => 'mine', 'post_date_gmt' => '2026-12-01 10:00:00' );
+ok( 'publish: a slug and a date set by hand stay', array() === TNFeed\publish_fields( $dated, 'titlos', 'L', 'G' ) );
+
 $src = file_get_contents( dirname( __DIR__ ) . '/tourkikanea-feed.php' );
+ok( 'publish: approval fills the fields before it publishes', strpos( $src, '$wpdb->update( $wpdb->posts, $fields' ) < strpos( $src, 'wp_publish_post( $post_id );' ) );
 ok( 'style: the faithfulness check judges the same rules', 1 === substr_count( $src, "'Οι κανόνες του συντάκτη: ' . STYLE . RULE_DATA" ) );
 ok( 'style: the writer prompt carries the humanizer rules', 1 === substr_count( $src, ". STYLE . 'Γλωσσάρι: '" ) && false !== strpos( TNFeed\STYLE, 'ίδια ένταση με το πρωτότυπο' ) );
 ok( 'fetch: every page read goes through the safe, size-capped request', false !== strpos( $src, "return wp_safe_remote_get( \$url, array( 'timeout' => 20, 'limit_response_size' => MAX_PAGE_BYTES" ) && false === strpos( $src, 'wp_remote_get(' ) );

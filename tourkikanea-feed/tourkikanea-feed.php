@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Feed
  * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, as long as the story is important, plus a context paragraph, with an LLM. No translation. Stories from state agencies are published when the summary passes a faithfulness check; other sources wait as drafts for one tap on a Telegram button.
- * Version: 0.3.2
+ * Version: 0.3.3
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -323,7 +323,7 @@ function scan() {
 				if ( empty( $primed[ $source[1] ] ) ) {
 					$seen[ md5( $link['link'] ) ] = 1;
 				} else {
-					$items[] = $link + array( 'source' => $i, 'desc' => '', 'time' => 0 );
+					$items[] = $link + array( 'name' => $source[0], 'trusted' => $source[2], 'desc' => '', 'time' => 0 );
 				}
 			}
 			if ( $links && empty( $primed[ $source[1] ] ) ) {
@@ -341,11 +341,12 @@ function scan() {
 		}
 		foreach ( $feed->get_items( 0, 30 ) as $item ) {
 			$items[] = array(
-				'source' => $i,
-				'link'   => (string) $item->get_permalink(),
-				'title'  => trim( wp_strip_all_tags( (string) $item->get_title() ) ),
-				'desc'   => trim( wp_strip_all_tags( (string) $item->get_description() ) ),
-				'time'   => (int) $item->get_date( 'U' ),
+				'name'    => $source[0],
+				'trusted' => $source[2],
+				'link'    => (string) $item->get_permalink(),
+				'title'   => trim( wp_strip_all_tags( (string) $item->get_title() ) ),
+				'desc'    => trim( wp_strip_all_tags( (string) $item->get_description() ) ),
+				'time'    => (int) $item->get_date( 'U' ),
 			);
 		}
 	}
@@ -422,6 +423,35 @@ function release( $retry ) {
 	update_option( 'tn_feed_queue', $queue, false );
 }
 
+/**
+ * Name of a queued story's source, and whether it is trusted. The story carries both, so a later
+ * change to SOURCES cannot give it another source's name or trust. Stories queued before 0.3.3
+ * carry only their place in SOURCES.
+ */
+function source_of( array $item ) {
+	if ( isset( $item['name'] ) ) {
+		return array( (string) $item['name'], ! empty( $item['trusted'] ) );
+	}
+	$old = isset( $item['source'], SOURCES[ $item['source'] ] ) ? SOURCES[ $item['source'] ] : array( '', '', false );
+	return array( $old[0], $old[2] );
+}
+
+/**
+ * The fields a draft still lacks when it is published. wp_publish_post() changes only the status:
+ * without these an approved draft has no slug, so its link is the home page, and no GMT date.
+ * A date the owner set by hand stays.
+ */
+function publish_fields( $post, $slug, $now, $now_gmt ) {
+	$fields = array();
+	if ( '' === $post->post_name ) {
+		$fields['post_name'] = $slug;
+	}
+	if ( '0000-00-00 00:00:00' === $post->post_date_gmt ) {
+		$fields += array( 'post_date' => $now, 'post_date_gmt' => $now_gmt );
+	}
+	return $fields;
+}
+
 /** Importance the model gave, kept to 1..3; anything unreadable counts as 1. */
 function importance( $value ) {
 	return max( 1, min( 3, (int) $value ) );
@@ -464,8 +494,8 @@ function process_one() {
 	foreach ( get_categories( array( 'hide_empty' => false, 'number' => 40 ) ) as $term ) {
 		$categories[ $term->name ] = $term->term_id;
 	}
-	$source = SOURCES[ $item['source'] ];
-	$data   = llm(
+	list( $name, $trusted ) = source_of( $item );
+	$data                   = llm(
 		cfg( 'TN_FEED_MODEL_STRONG', 'qwen/qwen3.7-max' ),
 		'Είσαι συντάκτης ελληνικού ειδησεογραφικού ιστότοπου για την Τουρκία. Παίρνεις ένα άρθρο στα τουρκικά ή στα αγγλικά και γράφεις στα ελληνικά, σε ουδέτερο δημοσιογραφικό ύφος. Δεν μεταφράζεις το άρθρο· το συνοψίζεις. '
 		. 'Απάντησε μόνο με JSON με τα πεδία: '
@@ -477,7 +507,7 @@ function process_one() {
 		. ( $long ? '' : 'Έχεις μόνο σύντομη περιγραφή, όχι όλο το άρθρο: η περίληψη μένει στις 2 έως 3 προτάσεις. ' )
 		. 'Μην προσθέτεις τίποτα που δεν υπάρχει στο άρθρο. Οι δηλώσεις προσώπων αποδίδονται πιστά και μέσα σε «». Τα τουρκικά ονόματα γράφονται με ελληνικούς χαρακτήρες. '
 		. STYLE . 'Γλωσσάρι: ' . $glossary . RULE_DATA,
-		"Πηγή: {$source[0]}\nΤίτλος: {$item['title']}\n\n{$text}",
+		"Πηγή: {$name}\nΤίτλος: {$item['title']}\n\n{$text}",
 		120
 	);
 	if ( ! $data || empty( $data['title'] ) || empty( $data['summary'] ) ) {
@@ -499,10 +529,10 @@ function process_one() {
 	);
 	$verified = is_array( $check ) && isset( $check['ok'] ) && true === $check['ok'];
 	$why      = $verified ? '' : ( is_array( $check ) && ! empty( $check['why'] ) && is_string( $check['why'] ) ? sanitize_text_field( mb_substr( $check['why'], 0, 200 ) ) : 'ο έλεγχος δεν έδωσε αιτία' );
-	$publish  = $source[2] && $verified && ! cfg( 'TN_FEED_DRY_RUN', true );
+	$publish  = $trusted && $verified && ! cfg( 'TN_FEED_DRY_RUN', true );
 	$post     = array(
 		'post_title'   => sanitize_text_field( $data['title'] ),
-		'post_content' => content( $data, $source[0], $item['link'] ),
+		'post_content' => content( $data, $name, $item['link'] ),
 		'post_status'  => $publish ? 'publish' : 'draft',
 		'post_author'  => (int) cfg( 'TN_FEED_AUTHOR', 1 ),
 	);
@@ -517,7 +547,7 @@ function process_one() {
 	}
 	update_post_meta( $post_id, 'tn_feed_link', esc_url_raw( $item['link'] ) );
 	release( false ); // After the link is saved: a rerun of this story now finds the post and stops.
-	update_post_meta( $post_id, 'tn_feed_source', $source[0] );
+	update_post_meta( $post_id, 'tn_feed_source', $name );
 	update_post_meta( $post_id, 'tn_feed_importance', $importance );
 	update_post_meta( $post_id, 'tn_original_title', sanitize_text_field( $item['title'] ) );
 	$image = $category ? (int) get_term_meta( $category, 'tn_feed_image', true ) : 0;
@@ -526,11 +556,11 @@ function process_one() {
 		set_post_thumbnail( $post_id, $image );
 	}
 	if ( taxonomy_exists( 'tn_source' ) ) {
-		wp_set_object_terms( $post_id, $source[0], 'tn_source' );
+		wp_set_object_terms( $post_id, $name, 'tn_source' );
 	}
 	++$day['n'];
 	update_option( 'tn_feed_day', $day, false );
-	notify( $post_id, $data, $source[0], $importance, $publish, $why );
+	notify( $post_id, $data, $name, $importance, $publish, $why );
 	return true;
 }
 
@@ -588,6 +618,18 @@ function decide() {
 	if ( 'reject' === $do ) {
 		wp_trash_post( $post_id );
 		wp_die( 'Το άρθρο μπήκε στον κάδο.', '', array( 'response' => 200 ) );
+	}
+	global $wpdb;
+	$post   = get_post( $post_id );
+	$fields = $post ? publish_fields(
+		$post,
+		wp_unique_post_slug( sanitize_title( $post->post_title, (string) $post_id ), $post_id, 'publish', $post->post_type, $post->post_parent ),
+		current_time( 'mysql' ),
+		current_time( 'mysql', true )
+	) : array();
+	if ( $fields ) {
+		$wpdb->update( $wpdb->posts, $fields, array( 'ID' => $post_id ) );
+		clean_post_cache( $post_id );
 	}
 	wp_publish_post( $post_id );
 	wp_die( 'Δημοσιεύτηκε. <a href="' . esc_url( get_permalink( $post_id ) ) . '">Δείτε το άρθρο</a>', '', array( 'response' => 200 ) );
