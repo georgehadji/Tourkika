@@ -17,5 +17,7 @@ jobs:
         run: php Linchpin-next/Linchpin-next/tests/selftest.php
       - name: Neural Optimizer Lite self-test
         run: php neural-optimizer-lite/tests/selftest.php
+      - name: Feed plugin self-test
+        run: php tourkikanea-feed/tests/selftest.php
       - name: Theme self-test
         run: php tests/theme-selftest.php

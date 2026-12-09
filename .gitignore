@@ -7,5 +7,6 @@
 !/Linchpin-next/
 !/.github/
 !/tests/
+!/tourkikanea-feed/
 !/docs/
 .ruff_cache/
