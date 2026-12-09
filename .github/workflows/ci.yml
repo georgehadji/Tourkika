@@ -20,4 +20,4 @@ jobs:
       - name: Feed plugin self-test
         run: php tourkikanea-feed/tests/selftest.php
       - name: Theme self-test
-        run: php tests/theme-selftest.php
+        run: php tourkikanea-child/tests/selftest.php

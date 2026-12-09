@@ -6,7 +6,9 @@
 !/neural-optimizer-lite/
 !/Linchpin-next/
 !/.github/
-!/tests/
+!/CLAUDE.md
+!/CONTEXT.md
+!/.gitattributes
 !/tourkikanea-feed/
 !/docs/
 .ruff_cache/

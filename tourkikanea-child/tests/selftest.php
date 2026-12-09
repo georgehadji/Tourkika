@@ -1,5 +1,5 @@
 <?php
-/** Self-test for tourkikanea-child helpers with minimal WordPress stubs. Run: php tests/theme-selftest.php */
+/** Self-test for tourkikanea-child helpers with minimal WordPress stubs. Run: php tourkikanea-child/tests/selftest.php */
 define( 'ABSPATH', __DIR__ );
 $GLOBALS['content'] = '';
 foreach ( array( 'add_action', 'add_filter', 'add_theme_support', 'register_nav_menus' ) as $f ) { eval( "function $f() {}" ); }
@@ -10,7 +10,7 @@ function get_post_field() { return $GLOBALS['content']; }
 function wp_strip_all_tags( $s ) { return trim( strip_tags( $s ) ); }
 function strip_shortcodes( $s ) { return preg_replace( '/\[[^\]]+\]/', '', $s ); }
 function wp_html_excerpt( $s, $n ) { return mb_substr( strip_tags( $s ), 0, $n ); }
-require dirname( __DIR__ ) . '/tourkikanea-child/functions.php';
+require dirname( __DIR__ ) . '/functions.php';
 $fails = 0;
 function ok( $l, $c ) { global $fails; echo ( $c ? 'PASS ' : 'FAIL ' ) . $l . "\n"; $fails += $c ? 0 : 1; }
 $dt = new DateTimeImmutable( '2026-12-07 14:05:00' );

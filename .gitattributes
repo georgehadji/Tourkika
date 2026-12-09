@@ -1,0 +1,3 @@
+# Contracts and tests stay in the repo; they do not ship in the zips built with git archive.
+CONTEXT.md export-ignore
+tests export-ignore
