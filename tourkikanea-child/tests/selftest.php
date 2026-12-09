@@ -113,6 +113,7 @@ ok( 'views: known article past the limit still counts', array( 5 => 1, 7 => 2 ) 
 ok( 'video: link in a sentence is not a video', ! tn_video_embed( '<p>Δείτε <a href="https://www.youtube.com/watch?v=abc">το βίντεο</a> εδώ.</p>' ) && ! tn_video_embed( 'Όπως είπε στο https://youtu.be/abc χθες' ) );
 ok( 'video: link alone on a line or in a paragraph', tn_video_embed( "κείμενο\nhttps://www.youtube.com/watch?v=abc\nκι άλλο" ) && tn_video_embed( '<p>https://vimeo.com/123</p>' ) );
 ok( 'video: iframe and [embed]', tn_video_embed( '<iframe width="560" src="https://www.youtube-nocookie.com/embed/abc"></iframe>' ) && tn_video_embed( '[embed]https://youtu.be/abc[/embed]' ) );
+ok( 'video head: only the opening 800 bytes count', tn_is_video_head( 'https://youtu.be/abc' ) && ! tn_is_video_head( str_repeat( 'α', 400 ) . "\nhttps://youtu.be/abc" ) );
 echo $fails ? "
 $fails FAILED
 " : "

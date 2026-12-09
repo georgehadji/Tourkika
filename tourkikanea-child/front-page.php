@@ -87,6 +87,42 @@ $tn_top = tn_query( array( 'posts_per_page' => 7 ) );
 		<?php
 	endif;
 
+	/* Videos: a dark band across the page, one large and up to four beside it (a swipe row on phones). Shown from three videos up. */
+	$tn_vids = array_slice( array_diff( tn_video_ids(), $tn_seen ), 0, 5 );
+	if ( count( $tn_vids ) >= 3 ) :
+		$tn_vq = tn_query( array( 'post__in' => $tn_vids, 'orderby' => 'post__in', 'posts_per_page' => 5 ) );
+		?>
+		</div>
+		<section class="tn-videos" aria-labelledby="tn-videos-title">
+			<div class="tn-wrap">
+				<h2 class="tn-section-title" id="tn-videos-title">Βίντεο</h2>
+				<div class="tn-videos-grid">
+					<?php
+					$tn_j = 0;
+					while ( $tn_vq->have_posts() ) :
+						$tn_vq->the_post();
+						$tn_seen[] = get_the_ID();
+						if ( 0 === $tn_j ) {
+							echo '<div class="tn-videos-lead">';
+							tn_card( array( 'size' => 'large' ) );
+							echo '</div><div class="tn-videos-rail">';
+						} else {
+							tn_card( array( 'size' => 'medium' ) );
+						}
+						$tn_j++;
+					endwhile;
+					if ( $tn_j > 0 ) {
+						echo '</div>';
+					}
+					wp_reset_postdata();
+					?>
+				</div>
+			</div>
+		</section>
+		<div class="tn-wrap">
+		<?php
+	endif;
+
 	/* Category sections, two per row: lead card + headline list each. */
 	$tn_cats = array_values( array_filter( array_map( 'get_category', TN_HOME_SECTIONS ), function ( $c ) {
 		return $c instanceof WP_Term;

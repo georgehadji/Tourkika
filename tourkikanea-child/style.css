@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.16.1
+Version:     1.17.0
 Text Domain: tourkikanea
 */
 
@@ -53,7 +53,8 @@ Text Domain: tourkikanea
 	accent-color: var(--accent); /* checkboxes and radios in the theme red */
 }
 /* Dark mode: header.php sets data-theme from the reader's choice or the device setting. */
-:root[data-theme="dark"] {
+/* The front page's video band is dark in both modes: it takes the same tokens. */
+:root[data-theme="dark"], .tn-videos {
 	color-scheme: dark;
 	--ink: #e6e4e0;
 	--ink-2: #c4c7cc;
@@ -153,7 +154,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-thumb--video { background: var(--video-frame); }
 .tn-play {
 	position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: var(--radius);
-	background: var(--scrim); color: var(--on-scrim); font: 600 12px/1.4 var(--sans);
+	background: var(--scrim); color: var(--on-scrim); font: 600 12px/1.4 var(--sans); white-space: nowrap;
 }
 .tn-thumb--video:not(:has(img)) .tn-play { inset: 50% auto auto 50%; translate: -50% -50%; font-size: 14px; padding: 6px 12px; }
 .tn-thumb img { width: 100%; height: 100%; object-fit: cover; }
@@ -190,6 +191,22 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-list li:not(:first-child) { padding-top: 10px; }
 .tn-list h3 { font-size: 17px; }
 .tn-cat-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--gap) * 2); }
+
+/* videos: a dark band across the page; on phones one large video, then a row to swipe */
+.tn-videos { margin-top: 40px; padding-block: 28px 32px; background: var(--footer-bg); color: var(--ink); }
+.tn-videos .tn-section-title { font-size: 20px; margin-bottom: 18px; }
+.tn-videos-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.tn-videos .tn-thumb { aspect-ratio: 16 / 9; }
+.tn-videos-lead h3 { font-size: clamp(22px, 5.6vw, 34px); margin-top: 12px; }
+.tn-videos-lead .tn-play { left: 12px; bottom: 12px; padding: 6px 12px; font-size: 14px; background: var(--accent); color: var(--on-accent); }
+/* the row runs to both screen edges, so the next video peeks in and says "swipe" */
+.tn-videos-rail {
+	display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+	margin-inline: calc(var(--gap) * -1); padding-inline: var(--gap); scroll-padding-inline: var(--gap);
+}
+.tn-videos-rail::-webkit-scrollbar { display: none; }
+.tn-videos-rail .tn-card { flex: 0 0 min(72%, 300px); min-width: 0; scroll-snap-align: start; animation: none; }
+.tn-videos-rail h3 { font-size: 16px; }
 
 /* ---------- Layout with sidebar ---------- */
 .tn-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--gap) * 1.6); padding-block: 20px 40px; }
@@ -348,7 +365,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 
 /* ---------- Rendering ---------- */
 /* Off-screen blocks are laid out only when they scroll near; "auto" remembers their real height after that. */
-.tn-section, .tn-related, .comments-area, .tn-footer { content-visibility: auto; contain-intrinsic-size: auto 600px; }
+.tn-section, .tn-videos, .tn-related, .comments-area, .tn-footer { content-visibility: auto; contain-intrinsic-size: auto 600px; }
 
 /* ---------- Generic page / 404 ---------- */
 .tn-page { max-width: 760px; padding: 24px 0 48px; }
@@ -472,6 +489,13 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 	.tn-cat-block { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 	.tn-cat-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.tn-related .tn-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	/* videos: the rest sit under the large one, two per row, each a small picture with its headline */
+	.tn-videos { margin-top: 64px; padding-block: 44px 48px; }
+	.tn-videos-grid { gap: calc(var(--gap) * 1.5); align-items: start; }
+	.tn-videos-rail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px var(--gap); overflow: visible; margin-inline: 0; padding-inline: 0; }
+	.tn-videos-rail .tn-card { display: grid; grid-template-columns: 148px minmax(0, 1fr); column-gap: 14px; align-content: start; }
+	.tn-videos-rail .tn-thumb { grid-row: span 2; }
+	.tn-videos-rail h3 { margin-top: 0; }
 	.tn-archive-head { padding: 28px 0 8px; }
 	.tn-river { --pad: 22px; }
 	.tn-river article { grid-template-columns: 240px minmax(0, 1fr); gap: 20px; }
@@ -514,6 +538,9 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 	.tn-search input[type="search"] { width: 170px; font-size: 14px; }
 	.tn-lead { grid-template-columns: minmax(0, 5fr) minmax(0, 2fr); }
 	.tn-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	/* videos: the large one beside a single column of the rest */
+	.tn-videos-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+	.tn-videos-rail { grid-template-columns: minmax(0, 1fr); }
 	.tn-layout { grid-template-columns: minmax(0, 1fr) 300px; padding-block: 28px 48px; }
 	.tn-sidebar { border-top: 0; padding-top: 0; }
 	/* the sidebar ad is the column's last block: it stays in view under the sticky menu while the article scrolls */

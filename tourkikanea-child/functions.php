@@ -342,9 +342,44 @@ function tn_video_embed( $html ) {
 
 /** True when the post opens with a video (old video posts are a bare .mp4 URL). */
 function tn_has_video( $post_id = null ) {
-	$head = substr( (string) get_post_field( 'post_content', $post_id ?: get_the_ID() ), 0, 800 );
+	return tn_is_video_head( get_post_field( 'post_content', $post_id ?: get_the_ID() ) );
+}
+
+/** The same test on a body's text: only its first 800 bytes count. */
+function tn_is_video_head( $content ) {
+	$head = substr( (string) $content, 0, 800 );
 	return preg_match( '/\.(?:mp4|webm|m4v)\b|\[video|<video/i', $head ) || tn_video_embed( $head );
 }
+
+/**
+ * IDs of the newest video posts, newest first, for the front page's video band. The database picks
+ * candidates by what a video post's opening can contain; tn_is_video_head() then decides. Kept for an
+ * hour, and rebuilt when a post is saved.
+ */
+function tn_video_ids() {
+	$ids = get_transient( 'tn_videos' );
+	if ( false === $ids ) {
+		global $wpdb;
+		$where = array();
+		foreach ( array( '.mp4', '.webm', '.m4v', '[video', '<video', 'youtube', 'youtu.be', 'vimeo.com', 'mediadelivery.net' ) as $needle ) {
+			$where[] = $wpdb->prepare( 'LEFT(post_content, 800) LIKE %s', '%' . $wpdb->esc_like( $needle ) . '%' );
+		}
+		// phpcs:ignore WordPress.DB -- each condition is prepared above; the result is cached in the transient.
+		$rows = $wpdb->get_results( "SELECT ID, LEFT(post_content, 800) AS head FROM {$wpdb->posts} WHERE post_type = 'post' AND post_status = 'publish' AND post_password = '' AND (" . implode( ' OR ', $where ) . ') ORDER BY post_date DESC LIMIT 40' );
+		$ids  = array();
+		foreach ( (array) $rows as $row ) {
+			if ( tn_is_video_head( $row->head ) ) {
+				$ids[] = (int) $row->ID;
+			}
+		}
+		$ids = array_slice( $ids, 0, 12 );
+		set_transient( 'tn_videos', $ids, HOUR_IN_SECONDS );
+	}
+	return (array) $ids;
+}
+add_action( 'save_post_post', function () {
+	delete_transient( 'tn_videos' );
+} );
 
 /** First self-hosted video file near the top of the post, or ''. YouTube/Vimeo carry their own thumbnails. */
 function tn_video_file( $post ) {
