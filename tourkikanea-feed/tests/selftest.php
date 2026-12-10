@@ -109,5 +109,11 @@ ok( 'link: unknown action refused', ! TNFeed\link_valid( TNFeed\sig( 5, 'delete'
 ok( 'sources: https, well formed', ! array_filter( TNFeed\SOURCES, function ( $s ) { return ! in_array( count( $s ), array( 3, 4 ), true ) || 0 !== strpos( $s[1], 'https://' ) || ! is_bool( $s[2] ); } ) );
 
 ok( 'foreign script: Cyrillic caught, Greek, Latin and Turkish letters not', TNFeed\foreign_script( 'πολιτικές спеκουλации' ) && ! TNFeed\foreign_script( 'Ελληνικά, Latin, İmamoğlu «ΤΔΒΚ»' ) );
+$og = '<meta property="og:title" content="X"><meta content="//cdn.t.com/a.jpg?x=1&amp;y=2" property="og:image"><meta name="twitter:image" content="https://t.com/tw.jpg">';
+ok( 'og_image: any attribute order, // address and &amp; resolved', 'https://cdn.t.com/a.jpg?x=1&y=2' === TNFeed\og_image( $og, 'https://t.com/n/1' ) );
+ok( 'og_image: root-relative address gets the page host', 'https://t.com/img/a.jpg' === TNFeed\og_image( '<meta property="og:image" content="/img/a.jpg">', 'https://t.com/n/1' ) );
+ok( 'og_image: twitter:image is the fallback', 'https://t.com/tw.jpg' === TNFeed\og_image( '<meta name="twitter:image" content="https://t.com/tw.jpg">', 'https://t.com/n/1' ) );
+ok( 'og_image: none, or http only, gives nothing', '' === TNFeed\og_image( '<p>x</p>', 'https://t.com/' ) && '' === TNFeed\og_image( '<meta property="og:image" content="http://t.com/a.jpg">', 'https://t.com/' ) );
+ok( 'content: footer names the photo only when it is the source\'s', false !== strpos( TNFeed\content( $data, 'Χ', 'https://a/1', true ), 'Πηγή και φωτογραφία:' ) && false === strpos( TNFeed\content( $data, 'Χ', 'https://a/1' ), 'φωτογραφία' ) );
 echo $fails ? "$fails FAILED\n" : "ALL PASS\n";
 exit( $fails ? 1 : 0 );

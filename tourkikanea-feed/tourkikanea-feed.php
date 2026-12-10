@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Feed
  * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, as long as the story is important, plus a context paragraph, with an LLM. No translation. Stories from state agencies are published when the summary passes a faithfulness check; other sources wait as drafts for one tap on a Telegram button.
- * Version: 0.3.9
+ * Version: 0.4.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -12,7 +12,7 @@
  *   define( 'TN_FEED_TG_TOKEN', '...' );   // Telegram bot token (optional: without it, review drafts in wp-admin).
  *   define( 'TN_FEED_TG_CHAT', '...' );    // Telegram chat id that receives the messages.
  *   define( 'TN_FEED_DRY_RUN', false );    // Default true: everything stays a draft.
- * Optional: TN_FEED_AUTHOR (user id, default 1), TN_FEED_CATEGORY (fallback term id), TN_FEED_IMAGE (fallback attachment id),
+ * Optional: TN_FEED_AUTHOR (user id, default 1), TN_FEED_CATEGORY (fallback term id), TN_FEED_IMAGE (fallback attachment id), TN_FEED_PHOTO (false = never take the source article's picture; default true),
  *           TN_FEED_PER_RUN (stories written per run, default 5), TN_FEED_DAILY_MAX (default 20),
  *           TN_FEED_MODEL_CHEAP, TN_FEED_MODEL_STRONG (OpenRouter model ids).
  *
@@ -176,12 +176,12 @@ function paragraphs( $text ) {
  * Post body. $data: summary, context (LLM text, escaped here because it derives
  * from third-party pages).
  */
-function content( array $data, $source, $link ) {
+function content( array $data, $source, $link, $photo = false ) {
 	$html = paragraphs( isset( $data['summary'] ) ? $data['summary'] : '' );
 	if ( ! empty( $data['context'] ) ) {
 		$html .= "<h2>Τι σημαίνει για την Ελλάδα</h2>\n" . paragraphs( $data['context'] );
 	}
-	$html .= '<p>Πηγή: <a href="' . esc_url( $link ) . '" rel="nofollow noopener">' . esc_html( $source ) . "</a>.</p>\n";
+	$html .= '<p>' . ( $photo ? 'Πηγή και φωτογραφία' : 'Πηγή' ) . ': <a href="' . esc_url( $link ) . '" rel="nofollow noopener">' . esc_html( $source ) . "</a>.</p>\n";
 	return $html;
 }
 
@@ -308,6 +308,76 @@ const MAX_PAGE_BYTES = 2097152;
 /** GET for a page we read, with the size cap. */
 function fetch( $url ) {
 	return wp_safe_remote_get( $url, array( 'timeout' => 20, 'limit_response_size' => MAX_PAGE_BYTES, 'user-agent' => 'Mozilla/5.0 (compatible; feed reader)' ) );
+}
+
+/**
+ * The picture a page names for sharing (og:image, else twitter:image) as an https address, or ''.
+ * $page_url resolves an address given without its host.
+ */
+function og_image( $html, $page_url ) {
+	$found = array();
+	if ( preg_match_all( '#<meta\s[^>]*>#i', substr( (string) $html, 0, 200000 ), $tags ) ) {
+		foreach ( $tags[0] as $tag ) {
+			if ( preg_match( '#(?:property|name)\s*=\s*["\'](og:image:secure_url|og:image|twitter:image)["\']#i', $tag, $k ) && preg_match( '#content\s*=\s*["\']([^"\']+)["\']#i', $tag, $c ) ) {
+				$found[ strtolower( $k[1] ) ] = html_entity_decode( trim( $c[1] ), ENT_QUOTES, 'UTF-8' );
+			}
+		}
+	}
+	foreach ( array( 'og:image:secure_url', 'og:image', 'twitter:image' ) as $key ) {
+		if ( empty( $found[ $key ] ) ) {
+			continue;
+		}
+		$url   = $found[ $key ];
+		$parts = parse_url( $page_url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
+		if ( 0 === strpos( $url, '//' ) ) {
+			$url = 'https:' . $url;
+		} elseif ( 0 === strpos( $url, '/' ) && ! empty( $parts['host'] ) ) {
+			$url = 'https://' . $parts['host'] . $url;
+		}
+		return 0 === strpos( $url, 'https://' ) ? $url : '';
+	}
+	return '';
+}
+
+/** Largest picture taken from a page. */
+const MAX_PHOTO_BYTES = 6291456;
+
+/**
+ * Downloads a picture into the Media Library. Returns the attachment id, or 0: no address, a failed
+ * download, not a JPEG, PNG or WebP, or narrower than 600 px (usually a logo). The same address is stored once.
+ */
+function sideload( $url, $post_id, $alt ) {
+	if ( '' === $url ) {
+		return 0;
+	}
+	$same = get_posts( array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'meta_key' => 'tn_feed_photo_src', 'meta_value' => $url, 'fields' => 'ids', 'numberposts' => 1 ) );
+	if ( $same ) {
+		return (int) $same[0];
+	}
+	$res = wp_safe_remote_get( $url, array( 'timeout' => 20, 'limit_response_size' => MAX_PHOTO_BYTES, 'user-agent' => 'Mozilla/5.0 (compatible; feed reader)' ) );
+	if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) || strlen( wp_remote_retrieve_body( $res ) ) >= MAX_PHOTO_BYTES ) {
+		return 0;
+	}
+	require_once ABSPATH . 'wp-admin/includes/file.php';
+	require_once ABSPATH . 'wp-admin/includes/media.php';
+	require_once ABSPATH . 'wp-admin/includes/image.php';
+	$tmp = wp_tempnam( $url );
+	file_put_contents( $tmp, wp_remote_retrieve_body( $res ) );
+	$info = @getimagesize( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+	$ext  = array( 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp' );
+	if ( ! $info || $info[0] < 600 || ! isset( $ext[ $info['mime'] ] ) ) {
+		@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors,WordPress.WP.AlternativeFunctions
+		return 0;
+	}
+	$id = media_handle_sideload( array( 'name' => 'tn-' . md5( $url ) . '.' . $ext[ $info['mime'] ], 'tmp_name' => $tmp ), $post_id, $alt );
+	if ( is_wp_error( $id ) ) {
+		@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors,WordPress.WP.AlternativeFunctions
+		log_error( 'picture not saved: ' . $id->get_error_message() );
+		return 0;
+	}
+	update_post_meta( $id, 'tn_feed_photo_src', $url );
+	update_post_meta( $id, '_wp_attachment_image_alt', $alt );
+	return (int) $id;
 }
 
 /** Reads the feeds and queues the new stories that concern Greece. */
@@ -491,7 +561,8 @@ function process_one() {
 	}
 	// fetch() is the safe variant: a feed's link must not reach this server or its private network.
 	$page = fetch( $item['link'] );
-	$body = is_wp_error( $page ) ? '' : extract_text( wp_remote_retrieve_body( $page ) );
+	$raw  = is_wp_error( $page ) ? '' : wp_remote_retrieve_body( $page );
+	$body = extract_text( $raw );
 	trace( 'article fetched', $t );
 	$long = mb_strlen( $body ) >= 400;
 	$text = $long ? $body : $item['desc'];
@@ -567,7 +638,12 @@ function process_one() {
 	update_post_meta( $post_id, 'tn_feed_source', $name );
 	update_post_meta( $post_id, 'tn_feed_importance', $importance );
 	update_post_meta( $post_id, 'tn_original_title', sanitize_text_field( $item['title'] ) );
-	$image = $category ? (int) get_term_meta( $category, 'tn_feed_image', true ) : 0;
+	// The picture the source article itself names, else the category's, else the fixed one.
+	$photo = cfg( 'TN_FEED_PHOTO', true ) ? sideload( og_image( $raw, $item['link'] ), $post_id, $post['post_title'] ) : 0;
+	if ( $photo ) {
+		wp_update_post( array( 'ID' => $post_id, 'post_content' => content( $data, $name, $item['link'], true ) ) );
+	}
+	$image = $photo ? $photo : ( $category ? (int) get_term_meta( $category, 'tn_feed_image', true ) : 0 );
 	$image = $image ? $image : (int) cfg( 'TN_FEED_IMAGE', 0 );
 	if ( $image && wp_attachment_is_image( $image ) ) {
 		set_post_thumbnail( $post_id, $image );

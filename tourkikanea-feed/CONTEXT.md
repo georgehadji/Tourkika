@@ -13,7 +13,7 @@ Do NOT load: the theme, except to confirm the names it reads (`tn_source` taxono
 Every 6 hours `tick()` runs step 1 only. Steps 2 to 4 run in `work()`, one story per request, scheduled 30 seconds apart (up to `TN_FEED_PER_RUN`): a host that cuts a long request then costs one story. Each step writes a `[tn-feed] … after N s` line to the PHP error log (on this host `public_html/error_log`; `WP_DEBUG` is false, so there is no `debug.log`).
 1. `scan()` reads `SOURCES`, and a cheap model keeps the titles that concern Greece or Cyprus, or that expose the Turkish state: scandals, corruption, trafficking networks, persecution.
 2. `process_one()` fetches one article; a strong model rates its importance (1 to 3) and writes the title, a summary whose length follows the importance, the context and the category. Nothing is translated. A second call checks title, summary and context against the original.
-3. The post is saved. It is published only if the source is a state body, the check passed and dry run is off. Otherwise it is a draft.
+3. The post is saved. Its picture is the one the source article names (`og:image`, at least 600 px wide), else the category's, else `TN_FEED_IMAGE`; with the article's picture the footer reads «Πηγή και φωτογραφία». `TN_FEED_PHOTO` false turns the article's picture off. It is published only if the source is a state body, the check passed and dry run is off. Otherwise it is a draft.
 4. `notify()` sends a Telegram message with signed approve and reject links, handled by `decide()`.
 
 Cron runs from the command line (`php -q …/wp-cron.php` every 15 minutes, `DISABLE_WP_CRON` in wp-config), never over HTTP: a web server cuts the request before a story is done.
