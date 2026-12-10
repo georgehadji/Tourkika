@@ -10,7 +10,7 @@ One job: turn Turkish news that concerns Greece into Greek posts. One file, `tou
 Do NOT load: the theme, except to confirm the names it reads (`tn_source` taxonomy, `tn_original_title` meta).
 
 ## Process
-The file runs these in order, every 6 hours:
+Every 6 hours `tick()` runs step 1 only. Steps 2 to 4 run in `work()`, one story per request, scheduled 30 seconds apart (up to `TN_FEED_PER_RUN`): a host that cuts a long request then costs one story. Each step writes a `[tn-feed] … after N s` line to the PHP error log (on this host `public_html/error_log`; `WP_DEBUG` is false, so there is no `debug.log`).
 1. `scan()` reads `SOURCES`, and a cheap model keeps the titles that concern Greece or Cyprus, or that expose the Turkish state: scandals, corruption, trafficking networks, persecution.
 2. `process_one()` fetches one article; a strong model rates its importance (1 to 3) and writes the title, a summary whose length follows the importance, the context and the category. Nothing is translated. A second call checks title, summary and context against the original.
 3. The post is saved. It is published only if the source is a state body, the check passed and dry run is off. Otherwise it is a draft.

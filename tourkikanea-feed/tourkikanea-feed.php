@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Feed
  * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, as long as the story is important, plus a context paragraph, with an LLM. No translation. Stories from state agencies are published when the summary passes a faithfulness check; other sources wait as drafts for one tap on a Telegram button.
- * Version: 0.3.5
+ * Version: 0.3.6
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -69,6 +69,11 @@ function cfg( $name, $default = '' ) {
 
 function log_error( $message ) {
 	error_log( '[tn-feed] ' . $message ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+}
+
+/** Progress line with the seconds since $since: after a request is cut off, the log shows the last step it reached. */
+function trace( $step, $since ) {
+	log_error( $step . ' after ' . round( microtime( true ) - $since ) . ' s' );
 }
 
 /** The JSON object inside an LLM reply (models wrap it in fences or prose), or null. */
@@ -467,6 +472,7 @@ function process_one() {
 	if ( $day['n'] >= (int) cfg( 'TN_FEED_DAILY_MAX', 20 ) ) {
 		return false; // Stories stay queued for tomorrow.
 	}
+	$t = microtime( true );
 	list( $item, $queue ) = claim( (array) get_option( 'tn_feed_queue', array() ) );
 	update_option( 'tn_feed_queue', $queue, false );
 	if ( ! $item ) {
@@ -479,6 +485,7 @@ function process_one() {
 	// fetch() is the safe variant: a feed's link must not reach this server or its private network.
 	$page = fetch( $item['link'] );
 	$body = is_wp_error( $page ) ? '' : extract_text( wp_remote_retrieve_body( $page ) );
+	trace( 'article fetched', $t );
 	$long = mb_strlen( $body ) >= 400;
 	$text = $long ? $body : $item['desc'];
 	if ( mb_strlen( $text ) < 150 ) {
@@ -510,6 +517,7 @@ function process_one() {
 		"Πηγή: {$name}\nΤίτλος: {$item['title']}\n\n{$text}",
 		240
 	);
+	trace( 'writer answered', $t );
 	if ( ! $data || empty( $data['title'] ) || empty( $data['summary'] ) ) {
 		log_error( 'unusable article reply: ' . $item['link'] );
 		release( true );
@@ -527,6 +535,7 @@ function process_one() {
 		"ΠΡΩΤΟΤΥΠΟ:\n{$text}\n\nΤΙΤΛΟΣ: {$data['title']}\nΠΕΡΙΛΗΨΗ: {$data['summary']}\nΠΛΑΙΣΙΟ: {$data['context']}",
 		180
 	);
+	trace( 'check answered', $t );
 	$verified = is_array( $check ) && isset( $check['ok'] ) && true === $check['ok'];
 	$why      = $verified ? '' : ( is_array( $check ) && ! empty( $check['why'] ) && is_string( $check['why'] ) ? sanitize_text_field( mb_substr( $check['why'], 0, 200 ) ) : 'ο έλεγχος δεν έδωσε αιτία' );
 	$publish  = $trusted && $verified && ! cfg( 'TN_FEED_DRY_RUN', true );
@@ -560,6 +569,7 @@ function process_one() {
 	}
 	++$day['n'];
 	update_option( 'tn_feed_day', $day, false );
+	trace( 'post saved', $t );
 	notify( $post_id, $data, $name, $importance, $publish, $why );
 	return true;
 }
@@ -587,22 +597,43 @@ function lock() {
 	return true;
 }
 
-/** Runs every 6 hours: one scan, then up to TN_FEED_PER_RUN stories while the time budget lasts. */
+/**
+ * Runs every 6 hours: the scan and the cheap filter only. Each story is then written in its own
+ * request (work()), so a host that cuts a long request costs one story, not the whole run.
+ */
 function tick() {
 	if ( ! cfg( 'TN_FEED_KEY' ) || ! lock() ) {
 		return;
 	}
-	if ( function_exists( 'set_time_limit' ) ) {
-		@set_time_limit( 900 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
-	}
-	$start = time();
+	$start = microtime( true );
 	scan();
-	for ( $i = 0; $i < (int) cfg( 'TN_FEED_PER_RUN', 5 ) && time() - $start < 600; $i++ ) {
-		if ( ! process_one() ) {
-			break;
-		}
-	}
+	trace( 'scan done', $start );
 	delete_option( 'tn_feed_lock' );
+	queue_work( 0 );
+}
+
+/** Schedules the next story in 30 seconds, if one is waiting and none is scheduled. */
+function queue_work( $done ) {
+	if ( get_option( 'tn_feed_queue' ) && ! wp_next_scheduled( 'tn_feed_work', array( $done ) ) ) {
+		wp_schedule_single_event( time() + 30, 'tn_feed_work', array( $done ) );
+	}
+}
+
+/** One story per request; the next follows until TN_FEED_PER_RUN stories are done. */
+function work( $done = 0 ) {
+	if ( ! cfg( 'TN_FEED_KEY' ) || ! lock() ) {
+		return;
+	}
+	if ( function_exists( 'set_time_limit' ) ) {
+		@set_time_limit( 600 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+	}
+	$start = microtime( true );
+	$more  = process_one();
+	trace( 'story done', $start );
+	delete_option( 'tn_feed_lock' );
+	if ( $more && (int) $done + 1 < (int) cfg( 'TN_FEED_PER_RUN', 5 ) ) {
+		queue_work( (int) $done + 1 );
+	}
 }
 
 /** A tap on a Telegram button: approve publishes a draft, reject moves the post to the trash. */
@@ -670,11 +701,13 @@ add_action(
 	}
 );
 add_action( 'tn_feed_tick', __NAMESPACE__ . '\\tick' );
+add_action( 'tn_feed_work', __NAMESPACE__ . '\\work' );
 add_action( 'admin_post_tn_feed_decide', __NAMESPACE__ . '\\decide' );
 add_action( 'admin_post_nopriv_tn_feed_decide', __NAMESPACE__ . '\\decide' );
 register_deactivation_hook(
 	__FILE__,
 	function () {
 		wp_clear_scheduled_hook( 'tn_feed_tick' );
+		wp_unschedule_hook( 'tn_feed_work' );
 	}
 );
