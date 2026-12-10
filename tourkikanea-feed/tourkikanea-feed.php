@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Feed
  * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, as long as the story is important, plus a context paragraph, with an LLM. No translation. Stories from state agencies are published when the summary passes a faithfulness check; other sources wait as drafts for one tap on a Telegram button.
- * Version: 0.4.1
+ * Version: 0.4.2
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -31,8 +31,7 @@ defined( 'ABSPATH' ) || exit;
  * and for a site without a feed a regex for the paths of its story links on that page.
  */
 const SOURCES = array(
-	array( 'Ανατολού', 'https://www.aa.com.tr/tr/rss/default?cat=politika', true ),
-	array( 'Ανατολού', 'https://www.aa.com.tr/tr/rss/default?cat=dunya', true ),
+	// Anadolu (aa.com.tr) is left out: from this host its feeds time out or reset the connection on every scan (Dec 2026).
 	array( 'TRT Haber', 'https://www.trthaber.com/gundem_articles.rss', true ),
 	array( 'TRT Haber', 'https://www.trthaber.com/dunya_articles.rss', true ),
 	// The listing page /Basin-ve-Yayin/Aciklamalar answers 404 to a first visit (the site sets a cookie first); the home page lists
