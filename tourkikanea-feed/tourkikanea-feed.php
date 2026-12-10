@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Feed
  * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, as long as the story is important, plus a context paragraph, with an LLM. No translation. Stories from state agencies are published when the summary passes a faithfulness check; other sources wait as drafts for one tap on a Telegram button.
- * Version: 0.3.8
+ * Version: 0.3.9
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -181,7 +181,7 @@ function content( array $data, $source, $link ) {
 	if ( ! empty( $data['context'] ) ) {
 		$html .= "<h2>Τι σημαίνει για την Ελλάδα</h2>\n" . paragraphs( $data['context'] );
 	}
-	$html .= '<p>Πηγή: <a href="' . esc_url( $link ) . '" rel="nofollow noopener">' . esc_html( $source ) . "</a>. Η περίληψη έγινε με αυτόματο σύστημα.</p>\n";
+	$html .= '<p>Πηγή: <a href="' . esc_url( $link ) . '" rel="nofollow noopener">' . esc_html( $source ) . "</a>.</p>\n";
 	return $html;
 }
 
