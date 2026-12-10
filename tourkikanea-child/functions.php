@@ -445,6 +445,13 @@ function tn_video_file( $post ) {
 	return $loc && 'content_loc' === $loc[0] ? $loc[1] : '';
 }
 
+/** Percent-encodes what a URL may not carry raw (Greek letters, spaces): sitemaps and JSON-LD ask for escaped addresses. Already escaped parts stay. */
+function tn_url_escape( $url ) {
+	return preg_replace_callback( '/[^!-~]+/', function ( $m ) {
+		return rawurlencode( $m[0] );
+	}, $url );
+}
+
 /**
  * Where a video post's video plays, as a video sitemap wants it: array( 'content_loc', file URL ) for a
  * self-hosted file, array( 'player_loc', player URL ) for Bunny, YouTube or Vimeo, or null when the body
@@ -456,7 +463,7 @@ function tn_video_loc( $content ) {
 		return null;
 	}
 	if ( preg_match( '/https?:\/\/[^\s"\'<>\[\]]+\.(?:mp4|webm|m4v)\b/i', $head, $m ) ) {
-		return array( 'content_loc', $m[0] );
+		return array( 'content_loc', tn_url_escape( $m[0] ) );
 	}
 	if ( preg_match( '~(?:player|iframe)\.mediadelivery\.net/(?:embed|play)/(\d+)/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})~i', $head, $m ) ) {
 		return array( 'player_loc', "https://player.mediadelivery.net/embed/$m[1]/" . strtolower( $m[2] ) );

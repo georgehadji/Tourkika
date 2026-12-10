@@ -65,7 +65,7 @@ ok( 'slot: ids run together', '2818491480' === tn_ads_slot_id( '2385420824641602
 ok( 'slot: whole ad code', '4828035162' === tn_ads_slot_id( '<ins class="adsbygoogle" data-ad-client="ca-pub-3854208246416028" data-ad-slot="4828035162"></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script>' ) );
 ok( 'slot: empty stays empty', '' === tn_ads_slot_id( '' ) );
 $GLOBALS['content'] = '[video width="640" height="360" mp4="https://tourkikanea.gr/wp-content/uploads/2026/12/Ρουμανία.mp4"][/video]<p>κείμενο';
-ok( 'video: shortcode file', 'https://tourkikanea.gr/wp-content/uploads/2026/12/Ρουμανία.mp4' === tn_video_file( (object) array( 'ID' => 1, 'post_content' => $GLOBALS['content'] ) ) );
+ok( 'video: shortcode file', 'https://tourkikanea.gr/wp-content/uploads/2026/12/%CE%A1%CE%BF%CF%85%CE%BC%CE%B1%CE%BD%CE%AF%CE%B1.mp4' === tn_video_file( (object) array( 'ID' => 1, 'post_content' => $GLOBALS['content'] ) ) );
 $GLOBALS['content'] = 'https://example.com/a/clip.webm';
 ok( 'video: bare URL', 'https://example.com/a/clip.webm' === tn_video_file( (object) array( 'ID' => 1, 'post_content' => $GLOBALS['content'] ) ) );
 $GLOBALS['content'] = '<p>https://www.youtube.com/watch?v=abc</p>';
@@ -122,6 +122,7 @@ ok( 'video loc: file', array( 'content_loc', 'https://a.gr/up/x.mp4' ) === tn_vi
 ok( 'video loc: bunny play link becomes the player', array( 'player_loc', 'https://player.mediadelivery.net/embed/12345/0a1b2c3d-1111-2222-3333-444455556666' ) === tn_video_loc( 'https://iframe.mediadelivery.net/play/12345/0A1B2C3D-1111-2222-3333-444455556666' ) );
 ok( 'video loc: youtube watch, short link and vimeo', array( 'player_loc', 'https://www.youtube.com/embed/dQw4w9WgXcQ' ) === tn_video_loc( '<p>https://www.youtube.com/watch?feature=x&amp;v=dQw4w9WgXcQ</p>' ) && array( 'player_loc', 'https://www.youtube.com/embed/dQw4w9WgXcQ' ) === tn_video_loc( 'https://youtu.be/dQw4w9WgXcQ' ) && array( 'player_loc', 'https://player.vimeo.com/video/123456' ) === tn_video_loc( 'https://vimeo.com/123456' ) );
 ok( 'video loc: a post without a video', null === tn_video_loc( '<p>Δείτε <a href="https://youtu.be/dQw4w9WgXcQ">εδώ</a></p>' ) );
+ok( 'video loc: Greek file name is percent-encoded, escaped parts and spaces handled', array( 'content_loc', 'https://a.gr/up/%CE%A6%CE%B9%CE%BD%CF%84%CE%AC%CE%BD-x%20y.mp4' ) === tn_video_loc( 'https://a.gr/up/Φιντάν-x%20y.mp4' ) );
 echo $fails ? "
 $fails FAILED
 " : "
