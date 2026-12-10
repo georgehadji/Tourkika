@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Feed
  * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, as long as the story is important, plus a context paragraph, with an LLM. No translation. Stories from state agencies are published when the summary passes a faithfulness check; other sources wait as drafts for one tap on a Telegram button.
- * Version: 0.4.0
+ * Version: 0.4.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -316,10 +316,11 @@ function fetch( $url ) {
  */
 function og_image( $html, $page_url ) {
 	$found = array();
-	if ( preg_match_all( '#<meta\s[^>]*>#i', substr( (string) $html, 0, 200000 ), $tags ) ) {
+	if ( preg_match_all( '#<meta\s[^>]*>#i', (string) $html, $tags ) ) {
 		foreach ( $tags[0] as $tag ) {
-			if ( preg_match( '#(?:property|name)\s*=\s*["\'](og:image:secure_url|og:image|twitter:image)["\']#i', $tag, $k ) && preg_match( '#content\s*=\s*["\']([^"\']+)["\']#i', $tag, $c ) ) {
-				$found[ strtolower( $k[1] ) ] = html_entity_decode( trim( $c[1] ), ENT_QUOTES, 'UTF-8' );
+			// (?<![\w-]) keeps data-content and the like out; the value may be quoted or bare.
+			if ( preg_match( '#(?<![\w-])(?:property|name)\s*=\s*(["\']?)(og:image:secure_url|og:image|twitter:image)\1(?=[\s/>])#i', $tag, $k ) && preg_match( '#(?<![\w-])content\s*=\s*(["\']?)([^"\'\s>]+)\1#i', $tag, $c ) ) {
+				$found[ strtolower( $k[2] ) ] = html_entity_decode( $c[2], ENT_QUOTES, 'UTF-8' );
 			}
 		}
 	}
@@ -334,28 +335,40 @@ function og_image( $html, $page_url ) {
 		} elseif ( 0 === strpos( $url, '/' ) && ! empty( $parts['host'] ) ) {
 			$url = 'https://' . $parts['host'] . $url;
 		}
-		return 0 === strpos( $url, 'https://' ) ? $url : '';
+		if ( 0 === strpos( $url, 'https://' ) ) {
+			return $url;
+		}
 	}
 	return '';
 }
 
-/** Largest picture taken from a page. */
-const MAX_PHOTO_BYTES = 6291456;
+/** Largest picture taken from a page, in bytes and in pixels: WordPress decodes the whole picture to cut its sizes, about 4 bytes of memory per pixel. */
+const MAX_PHOTO_BYTES  = 6291456;
+const MAX_PHOTO_PIXELS = 25000000;
+
+/** The file extension for a picture worth keeping, or '': not a JPEG, PNG or WebP, narrower than 600 px (usually a logo), or too many pixels. */
+function photo_ext( $mime, $width, $height ) {
+	$ext = array( 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp' );
+	return isset( $ext[ $mime ] ) && $width >= 600 && $height > 0 && $width * $height <= MAX_PHOTO_PIXELS ? $ext[ $mime ] : '';
+}
 
 /**
- * Downloads a picture into the Media Library. Returns the attachment id, or 0: no address, a failed
- * download, not a JPEG, PNG or WebP, or narrower than 600 px (usually a logo). The same address is stored once.
+ * Downloads a picture into the Media Library, unattached. Returns the attachment id, or 0 with the reason logged.
+ * An address already stored is refused: the same picture on a second story is the outlet's default share card.
+ * shortcut: the first story of an outlet still gets that card, upgrade with a per-source list of refused addresses.
  */
-function sideload( $url, $post_id, $alt ) {
+function sideload( $url, $alt ) {
 	if ( '' === $url ) {
 		return 0;
 	}
-	$same = get_posts( array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'meta_key' => 'tn_feed_photo_src', 'meta_value' => $url, 'fields' => 'ids', 'numberposts' => 1 ) );
-	if ( $same ) {
-		return (int) $same[0];
+	if ( get_posts( array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'meta_key' => 'tn_feed_photo_src', 'meta_value' => $url, 'fields' => 'ids', 'numberposts' => 1 ) ) ) {
+		log_error( 'picture skipped, already used by another story: ' . $url );
+		return 0;
 	}
-	$res = wp_safe_remote_get( $url, array( 'timeout' => 20, 'limit_response_size' => MAX_PHOTO_BYTES, 'user-agent' => 'Mozilla/5.0 (compatible; feed reader)' ) );
-	if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) || strlen( wp_remote_retrieve_body( $res ) ) >= MAX_PHOTO_BYTES ) {
+	$res  = wp_safe_remote_get( $url, array( 'timeout' => 10, 'limit_response_size' => MAX_PHOTO_BYTES, 'user-agent' => 'Mozilla/5.0 (compatible; feed reader)' ) );
+	$code = is_wp_error( $res ) ? $res->get_error_message() : (int) wp_remote_retrieve_response_code( $res );
+	if ( 200 !== $code || strlen( wp_remote_retrieve_body( $res ) ) >= MAX_PHOTO_BYTES ) {
+		log_error( 'picture not downloaded (' . ( 200 === $code ? 'too large' : $code ) . '): ' . $url );
 		return 0;
 	}
 	require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -364,15 +377,11 @@ function sideload( $url, $post_id, $alt ) {
 	$tmp = wp_tempnam( $url );
 	file_put_contents( $tmp, wp_remote_retrieve_body( $res ) );
 	$info = @getimagesize( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
-	$ext  = array( 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp' );
-	if ( ! $info || $info[0] < 600 || ! isset( $ext[ $info['mime'] ] ) ) {
-		@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors,WordPress.WP.AlternativeFunctions
-		return 0;
-	}
-	$id = media_handle_sideload( array( 'name' => 'tn-' . md5( $url ) . '.' . $ext[ $info['mime'] ], 'tmp_name' => $tmp ), $post_id, $alt );
+	$ext  = $info ? photo_ext( $info['mime'], $info[0], $info[1] ) : '';
+	$id   = '' === $ext ? new \WP_Error( 'tn_feed', $info ? "{$info['mime']} {$info[0]}x{$info[1]} refused" : 'not a picture' ) : media_handle_sideload( array( 'name' => 'tn-' . md5( $url ) . '.' . $ext, 'tmp_name' => $tmp ), 0, $alt );
 	if ( is_wp_error( $id ) ) {
 		@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors,WordPress.WP.AlternativeFunctions
-		log_error( 'picture not saved: ' . $id->get_error_message() );
+		log_error( 'picture not saved (' . $id->get_error_message() . '): ' . $url );
 		return 0;
 	}
 	update_post_meta( $id, 'tn_feed_photo_src', $url );
@@ -563,6 +572,8 @@ function process_one() {
 	$page = fetch( $item['link'] );
 	$raw  = is_wp_error( $page ) ? '' : wp_remote_retrieve_body( $page );
 	$body = extract_text( $raw );
+	// An error page names the site's logo, not the story's picture.
+	$raw = 200 === (int) wp_remote_retrieve_response_code( $page ) ? $raw : '';
 	trace( 'article fetched', $t );
 	$long = mb_strlen( $body ) >= 400;
 	$text = $long ? $body : $item['desc'];
@@ -618,16 +629,20 @@ function process_one() {
 	$verified = ! $foreign && is_array( $check ) && isset( $check['ok'] ) && true === $check['ok'];
 	$why      = $foreign ? 'περιέχει χαρακτήρες άλλου αλφαβήτου' : ( $verified ? '' : ( is_array( $check ) && ! empty( $check['why'] ) && is_string( $check['why'] ) ? sanitize_text_field( mb_substr( $check['why'], 0, 200 ) ) : 'ο έλεγχος δεν έδωσε αιτία' ) );
 	$publish  = $trusted && $verified && ! cfg( 'TN_FEED_DRY_RUN', true );
-	$post     = array(
+	// The picture comes before the post, so the post is written once and is never public without it. Only on the
+	// first attempt: a picture that got this request cut must not cost the story its remaining attempts.
+	$photo = cfg( 'TN_FEED_PHOTO', true ) && 1 === $item['tries'] ? sideload( og_image( $raw, $item['link'] ), sanitize_text_field( $data['title'] ) ) : 0;
+	trace( 'picture done', $t );
+	$post = array(
 		'post_title'   => sanitize_text_field( $data['title'] ),
-		'post_content' => content( $data, $name, $item['link'] ),
+		'post_content' => content( $data, $name, $item['link'], (bool) $photo ),
 		'post_status'  => $publish ? 'publish' : 'draft',
 		'post_author'  => (int) cfg( 'TN_FEED_AUTHOR', 1 ),
 	);
 	if ( $category ) {
 		$post['post_category'] = array( $category );
 	}
-	$post_id = wp_insert_post( $post, true );
+	$post_id = wp_insert_post( wp_slash( $post ), true ); // wp_insert_post() strips one level of backslashes.
 	if ( is_wp_error( $post_id ) ) {
 		log_error( 'insert failed: ' . $post_id->get_error_message() );
 		release( true );
@@ -639,9 +654,8 @@ function process_one() {
 	update_post_meta( $post_id, 'tn_feed_importance', $importance );
 	update_post_meta( $post_id, 'tn_original_title', sanitize_text_field( $item['title'] ) );
 	// The picture the source article itself names, else the category's, else the fixed one.
-	$photo = cfg( 'TN_FEED_PHOTO', true ) ? sideload( og_image( $raw, $item['link'] ), $post_id, $post['post_title'] ) : 0;
 	if ( $photo ) {
-		wp_update_post( array( 'ID' => $post_id, 'post_content' => content( $data, $name, $item['link'], true ) ) );
+		wp_update_post( array( 'ID' => $photo, 'post_parent' => $post_id ) );
 	}
 	$image = $photo ? $photo : ( $category ? (int) get_term_meta( $category, 'tn_feed_image', true ) : 0 );
 	$image = $image ? $image : (int) cfg( 'TN_FEED_IMAGE', 0 );
