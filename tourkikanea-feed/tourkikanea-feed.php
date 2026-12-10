@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Feed
  * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, as long as the story is important, plus a context paragraph, with an LLM. No translation. Stories from state agencies are published when the summary passes a faithfulness check; other sources wait as drafts for one tap on a Telegram button.
- * Version: 0.4.2
+ * Version: 0.5.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -151,6 +151,34 @@ function pick( array $items, array $seen, $now, $max_age = 43200, $limit = 200 )
 }
 
 /** Term id for the category name an LLM chose: exact name, ignoring case and outer spaces; otherwise $fallback. */
+/** The site's categories an automatic story may go to, by name as in wp-admin. */
+const CATEGORIES = array(
+	'ΕΛΛΗΝΟΤΟΥΡΚΙΚΕΣ ΣΧΕΣΕΙΣ', 'ΚΥΠΡΟΣ', 'ΘΡΑΚΗ', 'ΕΛΛΗΝΙΚΗ ΜΕΙΟΝΟΤΗΤΑ', 'ΚΩΝΣΤΑΝΤΙΝΟΥΠΟΛΗ',
+	'ΤΟΥΡΚΙΚΗ ΕΞΩΤΕΡΙΚΗ ΠΟΛΙΤΙΚΗ', 'ΤΟΥΡΚΙΚΟΣ ΣΤΡΑΤΟΣ', 'ERDOGAN', 'Κόμμα ΑΚΡ', 'ΚΟΜΜΑ CHP', 'ΚΟΜΜΑ MHP',
+	'ΚΟΥΡΔΙΚΟ', 'ΤΟΥΡΚΙΚΗ ΟΙΚΟΝΟΜΙΑ', 'ΤΟΥΡΚΙΚΗ ΚΟΙΝΩΝΙΑ', 'ΑΡΜΕΝΙΚΟ', 'ΑΝΑΣΚΑΦΕΣ-ΜΝΗΜΕΙΑ',
+	'ΑΣΤΥΝΟΜΙΑ-ΔΙΚΑΙΟΣΥΝΗ', 'MIT', 'ΔΙΕΘΝΗ ΝΕΑ',
+);
+
+/**
+ * The queue with the new stories added: stories about Greece (and older items, which carry no flag)
+ * before the others, each group in arrival order. Past $max the newest others are dropped first.
+ */
+function enqueue( array $queue, array $greece, array $other, $max = 50 ) {
+	$first = array();
+	$rest  = array();
+	foreach ( $queue as $item ) {
+		if ( empty( $item['other'] ) ) {
+			$first[] = $item;
+		} else {
+			$rest[] = $item;
+		}
+	}
+	foreach ( $other as $item ) {
+		$rest[] = array( 'other' => true ) + $item;
+	}
+	return array_slice( array_merge( $first, $greece, $rest ), 0, $max );
+}
+
 function match_category( $name, array $ids_by_name, $fallback = 0 ) {
 	$name = mb_strtolower( trim( (string) $name ) );
 	foreach ( $ids_by_name as $candidate => $id ) {
@@ -452,34 +480,44 @@ function scan() {
 	$recent = (array) get_option( 'tn_feed_recent', array() );
 	$answer = llm(
 		cfg( 'TN_FEED_MODEL_CHEAP', 'qwen/qwen3.7-plus' ),
-		'Είσαι αρχισυντάκτης ελληνικού ιστότοπου για την Τουρκία. Παίρνεις αριθμημένους τίτλους ειδήσεων, στα τουρκικά ή στα αγγλικά. Κράτησε όσους ανήκουν σε μία από δύο ομάδες. '
+		'Είσαι αρχισυντάκτης ελληνικού ιστότοπου για την Τουρκία. Παίρνεις αριθμημένους τίτλους ειδήσεων, στα τουρκικά ή στα αγγλικά. Κράτησε όσους ανήκουν σε μία από τρεις ομάδες. '
 		. '(α) Αφορούν την Ελλάδα ή την Κύπρο: ελληνοτουρκικές σχέσεις, Αιγαίο, Ανατολική Μεσόγειο, Κυπριακό, '
 		. 'μειονότητα της Θράκης, Οικουμενικό Πατριαρχείο και Ρωμιοί, τουρκικοί εξοπλισμοί και ασκήσεις, μεταναστευτικό προς την Ελλάδα, '
 		. 'σχέσεις Τουρκίας με ΕΕ, ΗΠΑ ή ΝΑΤΟ όταν επηρεάζουν την Ελλάδα. '
 		. '(β) Αποκαλύπτουν πώς λειτουργεί το τουρκικό κράτος και η εξουσία: σκάνδαλα και διαφθορά κυβέρνησης, αξιωματούχων, δικαστών ή επιχειρηματιών κοντά στην εξουσία, '
 		. 'δίκτυα οργανωμένου εγκλήματος και διακίνησης (ανθρώπων, οργάνων, όπλων, ναρκωτικών) που περνούν από την Τουρκία, παραβιάσεις δικαιωμάτων, διώξεις δημοσιογράφων και αντιπάλων, μεγάλες έρευνες και δίκες. '
+		. '(γ) Άλλες σημαντικές ειδήσεις για την Τουρκία: εξωτερική πολιτική (Συρία, Ιράκ, Ρωσία, Ουκρανία, Ισραήλ και Γάζα, Λιβύη, Καύκασος, σχέσεις με ΕΕ, ΗΠΑ και ΝΑΤΟ)· '
+		. 'στρατιωτικές επιχειρήσεις, αμυντική βιομηχανία και εξαγωγές όπλων· εσωτερική πολιτική (Ερντογάν, κυβέρνηση, κόμματα, εκλογές, δημοσκοπήσεις, συνταγματικές αλλαγές)· '
+		. 'Κουρδικό (ειρηνευτική διαδικασία, PKK, DEM, Βόρεια Συρία)· οικονομία (λίρα, πληθωρισμός, αποφάσεις της κεντρικής τράπεζας, μεγάλες συμφωνίες)· '
+		. 'κοινωνία και μειονότητες (Αρμένιοι, Αλεβίτες, Ρωμιοί, Αγία Σοφία και μνημεία, παιδεία, θρησκεία, θέση των γυναικών). '
+		. 'Από την ομάδα (γ) κράτησε μόνο ό,τι θα είχε ακόμη αξία ως είδηση την επόμενη μέρα. '
 		. 'Απορρίπτονται: αθλητικά, καθημερινό αστυνομικό ρεπορτάζ χωρίς ευρύτερη σημασία, απλά οικονομικά στοιχεία, κοσμικά, καιρός. '
 		. 'Αν πολλοί τίτλοι περιγράφουν το ίδιο γεγονός, κράτησε μόνο τον πρώτο. Απόρριψε ό,τι καλύπτεται ήδη από τη λίστα «Ήδη καλυμμένα». '
-		. RULE_DATA . ' Απάντησε μόνο με JSON: {"relevant":[αριθμοί]}.',
+		. RULE_DATA . ' Απάντησε μόνο με JSON: {"greece":[αριθμοί των ομάδων α και β],"other":[αριθμοί της ομάδας γ]}.',
 		"Ήδη καλυμμένα:\n" . implode( "\n", $recent ) . "\n\nΤίτλοι:\n" . $list,
 		180 // the model thinks first: about 3000 tokens at 50 a second is a minute, and a 60-second limit cut the answer and still billed it
 	);
-	if ( null === $answer || ! isset( $answer['relevant'] ) || ! is_array( $answer['relevant'] ) ) {
+	if ( ! is_array( $answer ) || ! ( isset( $answer['greece'] ) && is_array( $answer['greece'] ) || isset( $answer['other'] ) && is_array( $answer['other'] ) ) ) {
 		return; // Nothing marked seen: the same titles are tried again on the next tick.
 	}
-	$queue = (array) get_option( 'tn_feed_queue', array() );
-	foreach ( $answer['relevant'] as $n ) {
-		if ( is_numeric( $n ) && isset( $new[ (int) $n ] ) ) {
-			$queue[]  = $new[ (int) $n ];
-			$recent[] = $new[ (int) $n ]['title'];
+	$kept = array( 'greece' => array(), 'other' => array() );
+	foreach ( array( 'greece', 'other' ) as $group ) {
+		foreach ( isset( $answer[ $group ] ) && is_array( $answer[ $group ] ) ? $answer[ $group ] : array() as $n ) {
+			// done: a title the model names in both groups is queued once.
+			if ( is_numeric( $n ) && isset( $new[ (int) $n ] ) && empty( $new[ (int) $n ]['done'] ) ) {
+				$kept[ $group ][]        = $new[ (int) $n ];
+				$recent[]                = $new[ (int) $n ]['title'];
+				$new[ (int) $n ]['done'] = true;
+			}
 		}
 	}
+	$queue = enqueue( (array) get_option( 'tn_feed_queue', array() ), $kept['greece'], $kept['other'] );
 	foreach ( $new as $item ) {
 		$seen[ md5( $item['link'] ) ] = 1;
 	}
 	update_option( 'tn_feed_seen', array_slice( $seen, -3000, null, true ), false );
-	update_option( 'tn_feed_recent', array_slice( $recent, -20 ), false );
-	update_option( 'tn_feed_queue', array_slice( $queue, -50 ), false );
+	update_option( 'tn_feed_recent', array_slice( $recent, -40 ), false );
+	update_option( 'tn_feed_queue', $queue, false );
 }
 
 /** Attempts per story before it is dropped. */
@@ -586,7 +624,8 @@ function process_one() {
 		$glossary .= $tr . ' = ' . $el . '; ';
 	}
 	$categories = array();
-	foreach ( get_categories( array( 'hide_empty' => false, 'number' => 40 ) ) as $term ) {
+	$terms = get_categories( array( 'hide_empty' => false, 'name' => CATEGORIES ) );
+	foreach ( $terms ? $terms : get_categories( array( 'hide_empty' => false, 'number' => 100 ) ) as $term ) {
 		$categories[ $term->name ] = $term->term_id;
 	}
 	list( $name, $trusted ) = source_of( $item );
@@ -594,7 +633,7 @@ function process_one() {
 		cfg( 'TN_FEED_MODEL_STRONG', 'qwen/qwen3.7-max' ),
 		'Είσαι συντάκτης ελληνικού ειδησεογραφικού ιστότοπου για την Τουρκία. Παίρνεις ένα άρθρο στα τουρκικά ή στα αγγλικά και γράφεις στα ελληνικά, σε ουδέτερο δημοσιογραφικό ύφος. Δεν μεταφράζεις το άρθρο· το συνοψίζεις. '
 		. 'Απάντησε μόνο με JSON με τα πεδία: '
-		. '"importance" (1, 2 ή 3, πόσο σημαντικό είναι για Έλληνα αναγνώστη: 1 = δευτερεύον ή έμμεσο, 2 = σημαντική είδηση για την Ελλάδα ή την Κύπρο, ή μεγάλο σκάνδαλο ή αποκάλυψη για το τουρκικό κράτος με ονόματα και στοιχεία, 3 = κεντρικό γεγονός: κρίση, επίσημη θέση της τουρκικής κυβέρνησης για την Ελλάδα ή την Κύπρο, στρατιωτική κίνηση), '
+		. '"importance" (1, 2 ή 3, πόσο σημαντικό είναι για Έλληνα αναγνώστη: 1 = δευτερεύον ή έμμεσο, 2 = σημαντική είδηση για την Ελλάδα ή την Κύπρο, ή μεγάλο σκάνδαλο ή αποκάλυψη για το τουρκικό κράτος με ονόματα και στοιχεία, 3 = κεντρικό γεγονός: κρίση, επίσημη θέση της τουρκικής κυβέρνησης για την Ελλάδα ή την Κύπρο, στρατιωτική κίνηση. Είδηση για την Τουρκία χωρίς ελληνικό σκέλος παίρνει 1, ή 2 μόνο αν είναι μεγάλο γεγονός), '
 		. '"title" (ελληνικός τίτλος έως 90 χαρακτήρες, χωρίς κεφαλαία σε όλη τη λέξη), '
 		. '"summary" (περίληψη με μήκος ανάλογο της σημασίας: 1 = 2 έως 3 προτάσεις· 2 = 2 παράγραφοι, έως 150 λέξεις· 3 = 3 έως 5 παράγραφοι, έως 350 λέξεις. Τι έγινε, ποιος το είπε, πότε, και για 2 και 3 τα βασικά επιχειρήματα και στοιχεία του άρθρου. Παράγραφοι χωρισμένες με κενή γραμμή), '
 		. '"context" (κενό "" εκτός αν το ίδιο το άρθρο αναφέρει την Ελλάδα, την Κύπρο ή σχέση με αυτές· τότε 2 έως 3 προτάσεις για το τι σημαίνει για την Ελλάδα, μόνο με γενικά γνωστά δεδομένα. Ποτέ προβλέψεις, ποτέ εκτίμηση συνεπειών, ποτέ σύνδεση με την Ελλάδα που δεν την κάνει το άρθρο: μια υπόθεση εσωτερική της Τουρκίας χωρίς ελληνικό σκέλος έχει κενό πλαίσιο), '

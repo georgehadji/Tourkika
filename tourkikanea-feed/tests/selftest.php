@@ -119,5 +119,9 @@ ok( 'og_image: data-content is not content; a bare value is read', 'https://t.co
 ok( 'og_image: an http og:image falls through to an https twitter:image; og:image:width is not a picture', 'https://t.com/tw.jpg' === TNFeed\og_image( '<meta property="og:image" content="http://t.com/a.jpg"><meta name="twitter:image" content="https://t.com/tw.jpg">', 'https://t.com/' ) && '' === TNFeed\og_image( '<meta property="og:image:width" content="https://t.com/w.jpg">', 'https://t.com/' ) );
 ok( 'photo_ext: type, width and pixel limits', 'jpg' === TNFeed\photo_ext( 'image/jpeg', 1200, 630 ) && 'webp' === TNFeed\photo_ext( 'image/webp', 600, 400 ) && '' === TNFeed\photo_ext( 'image/jpeg', 599, 2000 ) && '' === TNFeed\photo_ext( 'image/gif', 1200, 630 ) && '' === TNFeed\photo_ext( 'image/jpeg', 8000, 5300 ) );
 ok( 'post: saved slashed, once, the picture before it', strpos( $src, 'sideload( og_image(' ) < strpos( $src, 'wp_insert_post( wp_slash( $post )' ) && false === strpos( $src, "'post_content' => content( \$data, \$name, \$item['link'], true )" ) );
+$eq = TNFeed\enqueue( array( array( 'link' => 'old' ), array( 'link' => 'o1', 'other' => true ) ), array( array( 'link' => 'g' ) ), array( array( 'link' => 'o2' ) ) );
+ok( 'enqueue: Greece first in arrival order, others after, flagged', array( 'old', 'g', 'o1', 'o2' ) === array_column( $eq, 'link' ) && ! empty( $eq[3]['other'] ) && empty( $eq[1]['other'] ) );
+ok( 'enqueue: past the limit the newest others go first', array( 'g1', 'g2', 'o1' ) === array_column( TNFeed\enqueue( array( array( 'link' => 'o1', 'other' => true ) ), array( array( 'link' => 'g1' ), array( 'link' => 'g2' ) ), array( array( 'link' => 'o2' ) ), 3 ), 'link' ) );
+ok( 'categories: unique names, the Turkish ones included', count( TNFeed\CATEGORIES ) === count( array_unique( TNFeed\CATEGORIES ) ) && in_array( 'ΤΟΥΡΚΙΚΗ ΟΙΚΟΝΟΜΙΑ', TNFeed\CATEGORIES, true ) );
 echo $fails ? "$fails FAILED\n" : "ALL PASS\n";
 exit( $fails ? 1 : 0 );
