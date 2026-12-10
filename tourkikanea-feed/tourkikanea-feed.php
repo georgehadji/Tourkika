@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Feed
  * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, as long as the story is important, plus a context paragraph, with an LLM. No translation. Stories from state agencies are published when the summary passes a faithfulness check; other sources wait as drafts for one tap on a Telegram button.
- * Version: 0.3.6
+ * Version: 0.3.7
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -52,7 +52,7 @@ const GLOSSARY = array(
 	'Ege'                      => 'Αιγαίο',
 	'Doğu Akdeniz'             => 'Ανατολική Μεσόγειος',
 	'Kıbrıs'                   => 'Κύπρος',
-	'KKTC'                     => 'ψευδοκράτος («ΤΔΒΚ»)',
+	'KKTC'                     => 'ψευδοκράτος («ΤΔΒΚ»), ή τα κατεχόμενα όταν είναι τόπος',
 	'Batı Trakya'              => 'Δυτική Θράκη',
 	'Yunanistan'               => 'Ελλάδα',
 	'Rum'                      => 'Ελληνοκύπριος ή Ρωμιός, ανάλογα με τα συμφραζόμενα',
@@ -74,6 +74,11 @@ function log_error( $message ) {
 /** Progress line with the seconds since $since: after a request is cut off, the log shows the last step it reached. */
 function trace( $step, $since ) {
 	log_error( $step . ' after ' . round( microtime( true ) - $since ) . ' s' );
+}
+
+/** Letters of another alphabet in Greek text: a slip of the model ("спеκουλации") that no check by meaning is sure to catch. */
+function foreign_script( $text ) {
+	return (bool) preg_match( '/[\p{Cyrillic}\p{Han}\p{Arabic}\p{Hebrew}\p{Hangul}\p{Hiragana}\p{Katakana}]/u', $text );
 }
 
 /** The JSON object inside an LLM reply (models wrap it in fences or prose), or null. */
@@ -531,13 +536,14 @@ function process_one() {
 		'Ελέγχεις ελληνικό τίτλο, περίληψη και πλαίσιο απέναντι στο ξενόγλωσσο πρωτότυπο. Απάντησε μόνο με JSON: {"ok":true} αν κάθε ισχυρισμός, όνομα, αριθμός και δήλωση του τίτλου και της περίληψης υπάρχει στο πρωτότυπο, '
 		. 'το πλαίσιο δεν λέει για το γεγονός τίποτα που δεν υπάρχει στο πρωτότυπο και δεν κάνει προβλέψεις (γενικά γνωστό ιστορικό υπόβαθρο επιτρέπεται), '
 		. 'και το κείμενο τηρεί τους κανόνες γραφής που δόθηκαν στον συντάκτη και ακολουθούν. Αλλιώς {"ok":false,"why":"η αιτία σε μία σύντομη ελληνική πρόταση"}. '
-		. 'Οι κανόνες του συντάκτη: ' . STYLE . RULE_DATA,
+		. 'Αποδόσεις του γλωσσαρίου, που επιτρέπονται και δεν είναι προσθήκη: ' . $glossary . 'Οι κανόνες του συντάκτη: ' . STYLE . RULE_DATA,
 		"ΠΡΩΤΟΤΥΠΟ:\n{$text}\n\nΤΙΤΛΟΣ: {$data['title']}\nΠΕΡΙΛΗΨΗ: {$data['summary']}\nΠΛΑΙΣΙΟ: {$data['context']}",
 		180
 	);
 	trace( 'check answered', $t );
-	$verified = is_array( $check ) && isset( $check['ok'] ) && true === $check['ok'];
-	$why      = $verified ? '' : ( is_array( $check ) && ! empty( $check['why'] ) && is_string( $check['why'] ) ? sanitize_text_field( mb_substr( $check['why'], 0, 200 ) ) : 'ο έλεγχος δεν έδωσε αιτία' );
+	$foreign  = foreign_script( $data['title'] . $data['summary'] . $data['context'] );
+	$verified = ! $foreign && is_array( $check ) && isset( $check['ok'] ) && true === $check['ok'];
+	$why      = $foreign ? 'περιέχει χαρακτήρες άλλου αλφαβήτου' : ( $verified ? '' : ( is_array( $check ) && ! empty( $check['why'] ) && is_string( $check['why'] ) ? sanitize_text_field( mb_substr( $check['why'], 0, 200 ) ) : 'ο έλεγχος δεν έδωσε αιτία' ) );
 	$publish  = $trusted && $verified && ! cfg( 'TN_FEED_DRY_RUN', true );
 	$post     = array(
 		'post_title'   => sanitize_text_field( $data['title'] ),

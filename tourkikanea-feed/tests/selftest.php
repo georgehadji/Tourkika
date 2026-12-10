@@ -108,5 +108,6 @@ ok( 'link: unknown action refused', ! TNFeed\link_valid( TNFeed\sig( 5, 'delete'
 
 ok( 'sources: https, well formed', ! array_filter( TNFeed\SOURCES, function ( $s ) { return ! in_array( count( $s ), array( 3, 4 ), true ) || 0 !== strpos( $s[1], 'https://' ) || ! is_bool( $s[2] ); } ) );
 
+ok( 'foreign script: Cyrillic caught, Greek, Latin and Turkish letters not', TNFeed\foreign_script( 'πολιτικές спеκουλации' ) && ! TNFeed\foreign_script( 'Ελληνικά, Latin, İmamoğlu «ΤΔΒΚ»' ) );
 echo $fails ? "$fails FAILED\n" : "ALL PASS\n";
 exit( $fails ? 1 : 0 );
