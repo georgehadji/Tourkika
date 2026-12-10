@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tourkika Nea Feed
  * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, as long as the story is important, plus a context paragraph, with an LLM. No translation. Stories from state agencies are published when the summary passes a faithfulness check; other sources wait as drafts for one tap on a Telegram button.
- * Version: 0.3.7
+ * Version: 0.3.8
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -35,7 +35,9 @@ const SOURCES = array(
 	array( 'Ανατολού', 'https://www.aa.com.tr/tr/rss/default?cat=dunya', true ),
 	array( 'TRT Haber', 'https://www.trthaber.com/gundem_articles.rss', true ),
 	array( 'TRT Haber', 'https://www.trthaber.com/dunya_articles.rss', true ),
-	array( 'Τουρκικό υπουργείο Άμυνας', 'https://www.msb.gov.tr/Basin-ve-Yayin/Aciklamalar', true, '#^/Basin-ve-Yayin/Aciklamalar/[0-9a-f]{16,}$#' ),
+	// The listing page /Basin-ve-Yayin/Aciklamalar answers 404 to a first visit (the site sets a cookie first); the home page lists
+	// the three newest announcements. shortcut: more than three in 6 hours are missed, upgrade by fetching the home page, then the listing.
+	array( 'Τουρκικό υπουργείο Άμυνας', 'https://www.msb.gov.tr/', true, '#^/Basin-ve-Yayin/Aciklamalar/[0-9a-f]{16,}$#' ),
 	array( 'Σαμπάχ', 'https://www.sabah.com.tr/rss/gundem.xml', false ),
 	array( 'Γενί Σαφάκ', 'https://www.yenisafak.com/rss?xml=gundem', false ),
 	array( 'Χουριέτ', 'https://www.hurriyet.com.tr/rss/gundem', false ),
