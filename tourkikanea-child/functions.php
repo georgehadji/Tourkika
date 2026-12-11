@@ -378,6 +378,7 @@ function tn_video_ids() {
 }
 add_action( 'save_post_post', function () {
 	delete_transient( 'tn_videos' );
+	delete_transient( 'tn_mega' );
 } );
 
 /**
@@ -653,6 +654,35 @@ function tn_primary_menu() {
 	echo '<ul id="tn-menu" class="tn-menu">';
 	wp_list_categories( array( 'include' => TN_HOME_SECTIONS, 'orderby' => 'include', 'title_li' => '', 'depth' => 1 ) );
 	echo $videos . '</ul>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built above, URL escaped
+}
+
+/**
+ * «Όλες οι ενότητες» panel under the menu on wide screens: each front-page section with its two newest stories.
+ * Hidden until footer.php's script opens it; without script the menu row is all there is.
+ */
+function tn_mega_menu() {
+	$ids = get_transient( 'tn_mega' );
+	if ( false === $ids ) {
+		$ids = array();
+		foreach ( TN_HOME_SECTIONS as $cat ) {
+			$ids[ $cat ] = get_posts( array( 'cat' => $cat, 'posts_per_page' => 2, 'fields' => 'ids', 'no_found_rows' => true ) );
+		}
+		set_transient( 'tn_mega', $ids, HOUR_IN_SECONDS ); // also cleared when a story is saved
+	}
+	echo '<div class="tn-mega" id="tn-mega" hidden><div class="tn-wrap"><div class="tn-mega-grid">';
+	foreach ( $ids as $cat => $posts ) {
+		$term = get_category( $cat );
+		if ( ! $term || is_wp_error( $term ) ) {
+			continue;
+		}
+		printf( '<section><h2><a href="%s">%s</a></h2><ul>', esc_url( get_category_link( $term ) ), esc_html( $term->name ) );
+		foreach ( $posts as $id ) {
+			$dt = get_post_datetime( $id );
+			printf( '<li><a href="%s">%s</a>%s</li>', esc_url( get_permalink( $id ) ), esc_html( get_the_title( $id ) ), $dt ? '<time datetime="' . esc_attr( $dt->format( 'c' ) ) . '">' . esc_html( tn_greek_date( $dt, 'short' ) ) . '</time>' : '' );
+		}
+		echo '</ul></section>';
+	}
+	printf( '</div><p class="tn-mega-end"><a href="%s">Βίντεο</a><a href="%s">Όλη η επικαιρότητα</a></p></div></div>', esc_url( tn_videos_url() ), esc_url( get_category_link( 366 ) ) );
 }
 
 /** Link to a published page by its address (e.g. 'contact'), or '' when there is none. */

@@ -51,11 +51,13 @@
 		<div class="tn-wrap">
 			<button class="tn-menu-toggle" type="button" aria-expanded="false" aria-controls="tn-menu">Ενότητες</button>
 			<?php tn_primary_menu(); ?>
+			<button class="tn-mega-btn" type="button" aria-expanded="false" aria-controls="tn-mega" hidden>Όλες οι ενότητες</button>
 			<form class="tn-search" role="search" method="get" action="<?php echo esc_url( home_url( '/' ) ); ?>">
 				<label class="screen-reader-text" for="tn-s">Αναζήτηση</label>
 				<input id="tn-s" type="search" name="s" placeholder="Αναζήτηση…" value="<?php echo esc_attr( get_search_query() ); ?>">
 			</form>
 		</div>
+		<?php tn_mega_menu(); ?>
 	</nav>
 	<?php tn_breaking_bar(); ?>
 </header>
