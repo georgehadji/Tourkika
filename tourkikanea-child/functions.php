@@ -159,7 +159,24 @@ add_action( 'wp_enqueue_scripts', function () {
 		wp_dequeue_style( 'easy-bookmark-style' );
 		wp_dequeue_script( 'easy-bookmark-script' );
 	}
+	// The front page has no post content and no sidebar widgets: no block CSS (~6 KB inline) either.
+	if ( is_front_page() ) {
+		wp_dequeue_style( 'wp-block-library' );
+	}
 }, 100 );
+// WordPress enqueues block and global styles a second time from wp_footer (priority 1, then moved into <head>): drop them there too.
+add_action( 'wp_footer', function () {
+	if ( ! is_singular() || is_front_page() ) {
+		wp_dequeue_style( 'global-styles' );
+	}
+	if ( is_front_page() ) {
+		wp_dequeue_style( 'wp-block-library' );
+	}
+}, 2 );
+// Start fetching a story when the pointer rests on its link (~200 ms) instead of on the click: articles open almost at once.
+add_filter( 'wp_speculation_rules_configuration', function ( $config ) {
+	return is_array( $config ) ? array( 'mode' => 'prefetch', 'eagerness' => 'moderate' ) : $config;
+} );
 
 /**
  * The static front page uses Elementor's "header_footer" template, which
@@ -740,7 +757,7 @@ add_filter( 'language_attributes', function ( $output ) {
 	return preg_replace( '/lang="[^"]*"/', 'lang="el"', $output );
 } );
 
-// Start downloading the four font files every Greek page needs (Piazzolla and Inter, Greek and Latin) while the stylesheet is still loading.
+// Start downloading the four font files every Greek page needs (Piazzolla and Inter, Greek and the ASCII/punctuation Latin) while the stylesheet is still loading.
 add_action( 'wp_head', function () {
 	foreach ( array( 'piazzolla-greek', 'piazzolla-latin', 'inter-greek', 'inter-latin' ) as $file ) {
 		printf(
@@ -1215,9 +1232,16 @@ function tn_ad( $key ) {
 	);
 }
 
+/** Site Kit's AdSense module already prints adsbygoogle.js (with its own query string, so a second copy would download twice). */
+function tn_sitekit_adsense_on() {
+	$mods = (array) get_option( 'googlesitekit_active_modules', array() );
+	$set  = (array) get_option( 'googlesitekit_adsense_settings', array() );
+	return in_array( 'adsense', $mods, true ) && ! empty( $set['useSnippet'] ) && ( ! empty( $set['clientID'] ) || ! empty( $set['accountID'] ) );
+}
+
 add_action( 'wp_head', function () {
 	$client = tn_ads_client();
-	if ( $client && ! is_customize_preview() ) {
+	if ( $client && ! is_customize_preview() && ! tn_sitekit_adsense_on() ) {
 		printf( '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=%s" crossorigin="anonymous"></script>' . "\n", esc_attr( $client ) );
 	}
 }, 5 );

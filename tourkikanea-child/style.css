@@ -7,25 +7,29 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.33.1
+Version:     1.34.0
 Text Domain: tourkikanea
 */
 
 /* ---------- Fonts ---------- */
 /* Piazzolla (text, headlines) and Inter (interface), both SIL OFL 1.1, fonts/OFL-*.txt; both carry Greek and Turkish (latin-ext).
    Variable weight; Piazzolla also optical size. unicode-range: a file only downloads when the page uses its characters. */
+/* Latin is split: ASCII, punctuation and symbols (every Greek page needs them, preloaded) and the accented letters (latin-1, rarely used, fetched on demand) */
 @font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-greek-ext.woff2") format("woff2"); unicode-range: U+1F00-1FFF; }
 @font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-greek.woff2") format("woff2"); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
 @font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-latin.woff2") format("woff2"); unicode-range: U+0000-00BF, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-latin-1.woff2") format("woff2"); unicode-range: U+00C0-00FF, U+0131, U+0152-0153, U+02BB-02BC; }
 @font-face { font-family: "Piazzolla"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-greek-ext-italic.woff2") format("woff2"); unicode-range: U+1F00-1FFF; }
 @font-face { font-family: "Piazzolla"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-greek-italic.woff2") format("woff2"); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
 @font-face { font-family: "Piazzolla"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-latin-ext-italic.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Piazzolla"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-latin-italic.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Piazzolla"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-latin-italic.woff2") format("woff2"); unicode-range: U+0000-00BF, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Piazzolla"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-latin-1-italic.woff2") format("woff2"); unicode-range: U+00C0-00FF, U+0131, U+0152-0153, U+02BB-02BC; }
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/inter-greek-ext.woff2") format("woff2"); unicode-range: U+1F00-1FFF; }
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/inter-greek.woff2") format("woff2"); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/inter-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/inter-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/inter-latin.woff2") format("woff2"); unicode-range: U+0000-00BF, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/inter-latin-1.woff2") format("woff2"); unicode-range: U+00C0-00FF, U+0131, U+0152-0153, U+02BB-02BC; }
 /* Georgia and Arial resized to the Greek metrics of the two, so text barely moves when the fonts arrive. */
 @font-face { font-family: "Piazzolla Fallback"; src: local("Georgia"); size-adjust: 97.4%; ascent-override: 114%; descent-override: 31.8%; line-gap-override: 0%; }
 @font-face { font-family: "Inter Fallback"; src: local("Arial"); size-adjust: 109%; ascent-override: 88.9%; descent-override: 22.1%; line-gap-override: 0%; }

@@ -156,6 +156,14 @@ ok( 'video loc: bunny play link becomes the player', array( 'player_loc', 'https
 ok( 'video loc: youtube watch, short link and vimeo', array( 'player_loc', 'https://www.youtube.com/embed/dQw4w9WgXcQ' ) === tn_video_loc( '<p>https://www.youtube.com/watch?feature=x&amp;v=dQw4w9WgXcQ</p>' ) && array( 'player_loc', 'https://www.youtube.com/embed/dQw4w9WgXcQ' ) === tn_video_loc( 'https://youtu.be/dQw4w9WgXcQ' ) && array( 'player_loc', 'https://player.vimeo.com/video/123456' ) === tn_video_loc( 'https://vimeo.com/123456' ) );
 ok( 'video loc: a post without a video', null === tn_video_loc( '<p>Δείτε <a href="https://youtu.be/dQw4w9WgXcQ">εδώ</a></p>' ) );
 ok( 'video loc: Greek file name is percent-encoded, escaped parts and spaces handled', array( 'content_loc', 'https://a.gr/up/%CE%A6%CE%B9%CE%BD%CF%84%CE%AC%CE%BD-x%20y.mp4' ) === tn_video_loc( 'https://a.gr/up/Φιντάν-x%20y.mp4' ) );
+// AdSense: the theme leaves the library to Site Kit only when Site Kit really prints it.
+function get_option( $k ) { return isset( $GLOBALS['opt'][ $k ] ) ? $GLOBALS['opt'][ $k ] : array(); }
+$GLOBALS['opt'] = array( 'googlesitekit_active_modules' => array( 'analytics-4', 'adsense' ), 'googlesitekit_adsense_settings' => array( 'useSnippet' => true, 'accountID' => 'pub-1' ) );
+ok( 'adsense: Site Kit prints it', tn_sitekit_adsense_on() );
+$GLOBALS['opt']['googlesitekit_adsense_settings']['useSnippet'] = false;
+ok( 'adsense: Site Kit snippet off, theme prints', ! tn_sitekit_adsense_on() );
+$GLOBALS['opt'] = array( 'googlesitekit_adsense_settings' => array( 'useSnippet' => true, 'accountID' => 'pub-1' ) );
+ok( 'adsense: module inactive, theme prints', ! tn_sitekit_adsense_on() );
 echo $fails ? "
 $fails FAILED
 " : "
