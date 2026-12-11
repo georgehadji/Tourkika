@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.23.0
+Version:     1.24.0
 Text Domain: tourkikanea
 */
 
@@ -163,10 +163,13 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-excerpt { color: var(--ink-2); margin: 8px 0 0; font-size: 16px; text-wrap: pretty; }
 
 .tn-section { padding: 40px 0 0; }
-.tn-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 18px; }
+.tn-section-head { display: flex; flex-wrap: nowrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 18px; }
 .tn-section-title { font: 700 18px var(--sans); position: relative; padding-left: 12px; }
 .tn-section-title::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 4px; background: var(--accent); }
-.tn-more { font-size: 13px; font-weight: 600; color: var(--accent); padding: 6px 0; }
+.tn-more { flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--accent); padding: 6px 0; }
+.tn-meta time { white-space: nowrap; }
+:is(.tn-card, .tn-list) .tn-cat { color: var(--muted); }
+.tn-lead-main .tn-excerpt { font: 18px/1.55 var(--serif); color: var(--ink); }
 
 /* ---------- Front page ---------- */
 .tn-lead { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); padding: 20px 0; }
@@ -198,6 +201,10 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-list li { padding-bottom: 10px; }
 .tn-list li:not(:first-child) { padding-top: 10px; }
 .tn-list h3 { font-size: 17px; }
+/* Most read: a ranked row, the rank set large in the serif. */
+.tn-ranked { counter-reset: tn-rank; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px var(--gap); align-items: start; }
+.tn-list.tn-ranked li { counter-increment: tn-rank; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; padding: 0; }
+.tn-ranked li::before { content: counter(tn-rank); grid-row: span 2; font: 700 40px/1 var(--serif); color: var(--accent); }
 .tn-cat-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--gap) * 2); }
 
 /* videos: a dark band across the page; on phones one large video, then a row to swipe */

@@ -65,24 +65,24 @@ $tn_top = tn_query( array( 'posts_per_page' => 7 ) );
 		<?php
 	endif;
 
-	/* Most read this week (shown once at least three stories have been read). */
-	$tn_pop = tn_popular_query( 4, $tn_seen );
+	/* Most read this week, as a ranked list without pictures so it does not repeat the grid above (shown once at least three stories have been read). */
+	$tn_pop = tn_popular_query( 5, $tn_seen );
 	if ( $tn_pop ) :
 		?>
 		<section class="tn-section">
 			<div class="tn-section-head">
 				<h2 class="tn-section-title">Δημοφιλή της εβδομάδας</h2>
 			</div>
-			<div class="tn-grid">
+			<ol class="tn-list tn-ranked">
 				<?php
 				while ( $tn_pop->have_posts() ) :
 					$tn_pop->the_post();
 					$tn_seen[] = get_the_ID();
-					tn_card();
+					tn_list_item();
 				endwhile;
 				wp_reset_postdata();
 				?>
-			</div>
+			</ol>
 		</section>
 		<?php
 	endif;
@@ -148,7 +148,7 @@ $tn_top = tn_query( array( 'posts_per_page' => 7 ) );
 			<section aria-labelledby="tn-cat-<?php echo (int) $tn_cat->term_id; ?>">
 				<div class="tn-section-head">
 					<h2 class="tn-section-title" id="tn-cat-<?php echo (int) $tn_cat->term_id; ?>"><?php echo esc_html( $tn_cat->name ); ?></h2>
-					<a class="tn-more" href="<?php echo esc_url( get_category_link( $tn_cat ) ); ?>">Όλο το <?php echo esc_html( $tn_cat->name ); ?></a>
+					<a class="tn-more" href="<?php echo esc_url( get_category_link( $tn_cat ) ); ?>">Περισσότερα</a>
 				</div>
 				<?php
 				$tn_j = 0;
