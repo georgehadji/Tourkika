@@ -251,7 +251,7 @@ function tn_primary_cat( $post_id = null ) {
 	return null;
 }
 
-/** Greek date from a DateTimeInterface, whatever the Site Language: "Δευτέρα, 7 Δεκεμβρίου 2026", "7 Δεκεμβρίου 2026, 14:32", "7 Δεκ". */
+/** Greek date from a DateTimeInterface, whatever the Site Language: "Δευτέρα, 7 Δεκεμβρίου 2026", "7 Δεκεμβρίου 2026, 14:32", "7 Δεκ". Mode "date" leaves out the current year: "7 Δεκεμβρίου". */
 function tn_greek_date( $dt, $mode = 'date' ) {
 	$months = array( 1 => 'Ιανουαρίου', 'Φεβρουαρίου', 'Μαρτίου', 'Απριλίου', 'Μαΐου', 'Ιουνίου', 'Ιουλίου', 'Αυγούστου', 'Σεπτεμβρίου', 'Οκτωβρίου', 'Νοεμβρίου', 'Δεκεμβρίου' );
 	$short  = array( 1 => 'Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μαΐ', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ' );
@@ -261,6 +261,9 @@ function tn_greek_date( $dt, $mode = 'date' ) {
 		return $dt->format( 'j' ) . ' ' . $short[ $n ];
 	}
 	$date = $dt->format( 'j' ) . ' ' . $months[ $n ] . ' ' . $dt->format( 'Y' );
+	if ( 'date' === $mode && ( new DateTimeImmutable( 'now', $dt->getTimezone() ) )->format( 'Y' ) === $dt->format( 'Y' ) ) {
+		return $dt->format( 'j' ) . ' ' . $months[ $n ];
+	}
 	if ( 'weekday' === $mode ) {
 		return $days[ (int) $dt->format( 'w' ) ] . ', ' . $date;
 	}

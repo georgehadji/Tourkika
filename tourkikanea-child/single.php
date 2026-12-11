@@ -66,10 +66,8 @@ get_header();
 					<a href="https://twitter.com/intent/tweet?url=<?php echo $tn_url; ?>&amp;text=<?php echo $tn_title; // phpcs:ignore ?>" target="_blank" rel="noopener">X</a>
 					<a href="https://api.whatsapp.com/send?text=<?php echo $tn_title . '%20' . $tn_url; // phpcs:ignore ?>" target="_blank" rel="noopener">WhatsApp</a>
 					<a href="viber://forward?text=<?php echo $tn_title . '%20' . $tn_url; // phpcs:ignore ?>">Viber</a>
-					<a href="mailto:?subject=<?php echo $tn_title; ?>&amp;body=<?php echo $tn_url; // phpcs:ignore ?>">Email</a>
 				</div>
 
-				<?php tn_follow_block(); ?>
 				<?php tn_newsletter_block(); ?>
 
 				<nav class="tn-postnav" aria-label="Άλλα άρθρα">

@@ -14,7 +14,9 @@ require dirname( __DIR__ ) . '/functions.php';
 $fails = 0;
 function ok( $l, $c ) { global $fails; echo ( $c ? 'PASS ' : 'FAIL ' ) . $l . "\n"; $fails += $c ? 0 : 1; }
 $dt = new DateTimeImmutable( '2026-12-07 14:05:00' );
-ok( 'date', '7 Δεκεμβρίου 2026' === tn_greek_date( $dt ) );
+ok( 'date: other year keeps it', '7 Δεκεμβρίου 2025' === tn_greek_date( new DateTimeImmutable( '2025-12-07 14:05:00' ) ) );
+$this_year = new DateTimeImmutable( date( 'Y' ) . '-03-02 10:00:00' );
+ok( 'date: current year left out', '2 Μαρτίου' === tn_greek_date( $this_year ) );
 $now = strtotime( '2026-12-11 12:00:00 UTC' );
 ok( 'recent: 29 days', tn_is_recent( '2026-11-12 12:00:00', 30, $now ) );
 ok( 'recent: 31 days is old', ! tn_is_recent( '2026-11-10 12:00:00', 30, $now ) );

@@ -23,7 +23,7 @@
 				wp_list_categories( array(
 					'orderby'    => 'count',
 					'order'      => 'DESC',
-					'number'     => 24,
+					'number'     => 12,
 					'exclude'    => TN_GENERIC_CATS,
 					'title_li'   => '',
 					'hide_empty' => true,
