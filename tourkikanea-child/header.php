@@ -37,8 +37,8 @@
 				<?php if ( has_custom_logo() ) : ?>
 					<?php echo wp_get_attachment_image( get_theme_mod( 'custom_logo' ), 'full', false, array( 'alt' => get_bloginfo( 'name' ) ) ); ?>
 				<?php else : // Both versions load; style.css shows the one that suits the theme. ?>
-					<img class="tn-logo-light" src="<?php echo esc_url( get_stylesheet_directory_uri() . '/images/logo-light.png' ); ?>" width="560" height="64" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>">
-					<img class="tn-logo-dark" src="<?php echo esc_url( get_stylesheet_directory_uri() . '/images/logo-dark.png' ); ?>" width="560" height="64" alt="">
+					<img class="tn-logo-light" src="<?php echo esc_url( get_stylesheet_directory_uri() . '/images/logo-light.png?ver=' . wp_get_theme()->get( 'Version' ) ); ?>" width="560" height="64" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>">
+					<img class="tn-logo-dark" src="<?php echo esc_url( get_stylesheet_directory_uri() . '/images/logo-dark.png?ver=' . wp_get_theme()->get( 'Version' ) ); ?>" width="560" height="64" alt="">
 				<?php endif; ?>
 			</a>
 		</<?php echo $tag; // phpcs:ignore ?>>
