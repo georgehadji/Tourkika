@@ -1043,11 +1043,8 @@ add_action( 'wp_head', function () {
 	if ( ! empty( $d['share'] ) ) {
 		$d['image'] = $d['share'];
 	}
-	if ( ! $d['image'] && get_option( 'site_icon' ) ) { // shares without a picture still show the site's icon
-		$icon = wp_get_attachment_image_src( (int) get_option( 'site_icon' ), 'full' );
-		if ( $icon ) {
-			$d['image'] = array( 'url' => $icon[0], 'width' => $icon[1], 'height' => $icon[2], 'fallback' => true );
-		}
+	if ( ! $d['image'] ) { // shares without a picture show the site's own 1200x630 card (images/og-default.jpg)
+		$d['image'] = array( 'url' => get_stylesheet_directory_uri() . '/images/og-default.jpg', 'width' => 1200, 'height' => 630, 'fallback' => true );
 	}
 	if ( $d['image'] ) {
 		$og['og:image'] = $d['image']['url'];
@@ -1067,7 +1064,7 @@ add_action( 'wp_head', function () {
 	foreach ( $og as $prop => $val ) {
 		$out[] = sprintf( '<meta property="%s" content="%s">', esc_attr( $prop ), esc_attr( $val ) );
 	}
-	$out[] = sprintf( '<meta name="twitter:card" content="%s">', $d['image'] && empty( $d['image']['fallback'] ) ? 'summary_large_image' : 'summary' );
+	$out[] = sprintf( '<meta name="twitter:card" content="%s">', $d['image'] ? 'summary_large_image' : 'summary' );
 
 	// JSON-LD: the publisher on every view, the article on posts (Top Stories / Discover eligibility).
 	$logo_id   = (int) get_theme_mod( 'custom_logo' ) ?: (int) get_option( 'site_icon' );
