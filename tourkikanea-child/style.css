@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.31.1
+Version:     1.31.2
 Text Domain: tourkikanea
 */
 
@@ -83,6 +83,11 @@ Text Domain: tourkikanea
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 html, body { overflow-x: clip; }
+/* scrollbars in the site's red on the page's own ground; dark theme follows through the tokens */
+html { scrollbar-color: var(--accent) var(--paper); }
+/* Safari ignores scrollbar-color: same look through its own scrollbar parts (Chrome and Firefox skip these once scrollbar-color is set) */
+::-webkit-scrollbar { width: 12px; height: 12px; background: var(--paper); }
+::-webkit-scrollbar-thumb { background: var(--accent); border: 3px solid var(--paper); border-radius: 6px; }
 [data-theme="dark"] body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; } /* macOS draws light-on-dark text too heavy */
 body {
 	margin: 0;
