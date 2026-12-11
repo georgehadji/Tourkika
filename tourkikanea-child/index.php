@@ -39,8 +39,9 @@ if ( is_search() ) {
 				while ( have_posts() ) :
 					the_post();
 					?>
-					<article <?php post_class(); ?>>
-						<?php tn_thumb( null, 'medium_large', true, $tn_first ); ?>
+					<?php $tn_lead = $tn_first && is_category(); // a category's newest story leads its first page, as on the front page ?>
+					<article <?php post_class( $tn_lead ? 'tn-river-lead' : '' ); ?>>
+						<?php tn_thumb( null, $tn_lead ? 'large' : 'medium_large', true, $tn_first ); ?>
 						<div>
 							<h2><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2>
 							<p class="tn-excerpt"><?php echo esc_html( tn_excerpt( 30 ) ); ?></p>

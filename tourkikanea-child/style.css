@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.25.0
+Version:     1.26.0
 Text Domain: tourkikanea
 */
 
@@ -236,12 +236,16 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-archive-head { padding: 20px 0 8px; }
 .tn-archive-head h1 { font-size: clamp(26px, 6vw, 40px); }
 .tn-archive-head p { color: var(--muted); margin: 6px 0 0; }
-.tn-river { --pad: 18px; }
+.tn-river { --pad: 12px; }
 .tn-river article { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; padding-bottom: var(--pad); }
-.tn-river article:not(:first-child) { padding-top: var(--pad); }
+.tn-river article:not(:first-child) { padding-top: var(--pad); border-top: 1px solid var(--line); }
 .tn-river h2 { font-size: 18px; }
 .tn-river article > div:only-child { grid-column: 1 / -1; } /* no image: text uses the full row */
 .tn-river .tn-excerpt { display: none; }
+.tn-river .tn-river-lead { grid-template-columns: minmax(0, 1fr); padding-bottom: calc(var(--pad) * 2); }
+.tn-river .tn-river-lead h2 { font-size: clamp(24px, 6vw, 34px); }
+.tn-river .tn-river-lead .tn-excerpt { display: block; font: 17px/1.55 var(--serif); color: var(--ink); }
+.tn-river .tn-river-lead + article { border-top: 0; }
 .tn-pagination, .comments-pagination .nav-links { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 6px; }
 :is(.tn-pagination, .comments-pagination) .page-numbers { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 12px; background: var(--paper-2); border-radius: var(--radius); font-size: 14px; }
 :is(.tn-pagination, .comments-pagination) .current { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
@@ -401,7 +405,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 /* One reveal: stories rise in as they scroll into view (scroll-driven, no script; content shows where unsupported). */
 @supports (animation-timeline: view()) {
 	@media (prefers-reduced-motion: no-preference) {
-		:is(.tn-card, .tn-wire li, .tn-list li, .tn-river article) {
+		:is(.tn-card, .tn-wire li, .tn-list li) { /* not category lists: a list read at a glance should not fade in */
 			animation: tn-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 60%;
 		}
 		@keyframes tn-rise { from { opacity: 0; transform: translateY(24px); } }
@@ -510,7 +514,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 	.tn-videos-rail h3 { margin-top: 0; }
 	.tn-archive-head { padding: 28px 0 8px; }
 	.tn-river { --pad: 22px; }
-	.tn-river article { grid-template-columns: 240px minmax(0, 1fr); gap: 20px; }
+	.tn-river article:not(.tn-river-lead) { grid-template-columns: 240px minmax(0, 1fr); gap: 20px; }
 	.tn-river h2 { font-size: 22px; }
 	.tn-river .tn-excerpt { display: block; }
 	.tn-featured { margin: 22px 0; }
