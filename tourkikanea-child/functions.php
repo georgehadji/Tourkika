@@ -730,12 +730,12 @@ add_filter( 'language_attributes', function ( $output ) {
 	return preg_replace( '/lang="[^"]*"/', 'lang="el"', $output );
 } );
 
-// Start downloading the two Literata files every Greek page needs while the stylesheet is still loading.
+// Start downloading the four font files every Greek page needs (Piazzolla and Inter, Greek and Latin) while the stylesheet is still loading.
 add_action( 'wp_head', function () {
-	foreach ( array( 'greek', 'latin' ) as $subset ) {
+	foreach ( array( 'piazzolla-greek', 'piazzolla-latin', 'inter-greek', 'inter-latin' ) as $file ) {
 		printf(
 			'<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>' . "\n",
-			esc_url( get_stylesheet_directory_uri() . '/fonts/literata-' . $subset . '.woff2' )
+			esc_url( get_stylesheet_directory_uri() . '/fonts/' . $file . '.woff2' )
 		);
 	}
 }, 1 );

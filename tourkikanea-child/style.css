@@ -1,4 +1,4 @@
-/* Hallmark · shape: news front, lead story beside a time-stamped wire · genre: editorial · theme: project system (TourkikaNea tokens, Literata) · hero: lead story + wire · nav: sticky section bar · footer: mast · posture: restrained · v2.0.0 */
+/* Hallmark · shape: news front, lead story beside a time-stamped wire · genre: editorial · theme: project system (TourkikaNea tokens, Piazzolla + Inter) · hero: lead story + wire · nav: sticky section bar · footer: mast · posture: restrained · v2.0.0 */
 /* Hallmark · pre-emit critique: P3 H4 E4 S4 R4 V3 · weakest: P, a conventional news grid; the source line, the publish-time wire and the Turkish headline make it this site's */
 /* Hallmark · waive 24b · 2px steps (6, 10, 14, 18, 22) across lists, cards and forms · they set news density checked at 375, 768 and 1280; rounding reflows every list */
 /* Hallmark · dismissed 3 · the left rule marks quoted statements in translated articles, the site's commonest block */
@@ -7,22 +7,28 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.29.5
+Version:     1.30.0
 Text Domain: tourkikanea
 */
 
 /* ---------- Fonts ---------- */
-/* Literata (SIL OFL 1.1, fonts/OFL.txt), variable weight + optical size. unicode-range: a file only downloads when the page uses its characters. */
-@font-face { font-family: "Literata"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/literata-greek-ext-italic.woff2") format("woff2"); unicode-range: U+1F00-1FFF; }
-@font-face { font-family: "Literata"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/literata-greek-italic.woff2") format("woff2"); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
-@font-face { font-family: "Literata"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/literata-latin-ext-italic.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Literata"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/literata-latin-italic.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Literata"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/literata-greek-ext.woff2") format("woff2"); unicode-range: U+1F00-1FFF; }
-@font-face { font-family: "Literata"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/literata-greek.woff2") format("woff2"); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
-@font-face { font-family: "Literata"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/literata-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Literata"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/literata-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-/* Georgia resized to Literata's metrics, so the swap after the font arrives does not shift the layout. */
-@font-face { font-family: "Literata Fallback"; src: local("Georgia"); size-adjust: 105.1%; ascent-override: 112%; descent-override: 29.3%; line-gap-override: 0%; }
+/* Piazzolla (text, headlines) and Inter (interface), both SIL OFL 1.1, fonts/OFL-*.txt; both carry Greek and Turkish (latin-ext).
+   Variable weight; Piazzolla also optical size. unicode-range: a file only downloads when the page uses its characters. */
+@font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-greek-ext.woff2") format("woff2"); unicode-range: U+1F00-1FFF; }
+@font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-greek.woff2") format("woff2"); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Piazzolla"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Piazzolla"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-greek-ext-italic.woff2") format("woff2"); unicode-range: U+1F00-1FFF; }
+@font-face { font-family: "Piazzolla"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-greek-italic.woff2") format("woff2"); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: "Piazzolla"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-latin-ext-italic.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Piazzolla"; font-style: italic; font-weight: 400 800; font-display: swap; src: url("fonts/piazzolla-latin-italic.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/inter-greek-ext.woff2") format("woff2"); unicode-range: U+1F00-1FFF; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/inter-greek.woff2") format("woff2"); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/inter-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/inter-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+/* Georgia and Arial resized to the Greek metrics of the two, so text barely moves when the fonts arrive. */
+@font-face { font-family: "Piazzolla Fallback"; src: local("Georgia"); size-adjust: 97.4%; ascent-override: 114%; descent-override: 31.8%; line-gap-override: 0%; }
+@font-face { font-family: "Inter Fallback"; src: local("Arial"); size-adjust: 109%; ascent-override: 88.9%; descent-override: 22.1%; line-gap-override: 0%; }
 
 /* ---------- Tokens ---------- */
 :root {
@@ -34,8 +40,9 @@ Text Domain: tourkikanea
 	--paper-2: #f5f5f3;
 	--accent: #b3121f;          /* news red */
 	--on-accent: #ffffff;       /* text on the red breaking-news bar */
-	--serif: "Literata", "Literata Fallback", Georgia, "Noto Serif", "Times New Roman", serif;
-	--sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+	--serif: "Piazzolla", "Piazzolla Fallback", Georgia, "Noto Serif", "Times New Roman", serif;
+	--sans: "Inter", "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+	--system: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif; /* no download */
 	--wrap: 1200px;
 	--gap: clamp(16px, 2.5vw, 28px);
 	--radius: 4px;
@@ -89,7 +96,7 @@ img, video, iframe { max-width: 100%; height: auto; }
 a { color: inherit; text-decoration: none; }
 @media (hover: hover) { a:hover { color: var(--accent); } } /* touch: no hover that sticks after a tap */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-weight: 700; letter-spacing: -.01em; overflow-wrap: break-word; min-width: 0; hyphens: auto; text-wrap: balance; }
+h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-weight: 700; overflow-wrap: break-word; min-width: 0; hyphens: auto; text-wrap: balance; }
 .screen-reader-text {
 	position: absolute !important; width: 1px; height: 1px; overflow: hidden; /* taste-skill-ignore: screen-reader text, not a rule */
 	clip-path: inset(50%); white-space: nowrap;
@@ -258,7 +265,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 /* ---------- Single article ---------- */
 .tn-article { max-width: 760px; min-width: 0; }
 .tn-article-head h1 { font-size: clamp(26px, 6.5vw, 44px); margin: 2px 0 14px; }
-.tn-orig { font: italic 400 15px/1.4 var(--sans); /* system italic: no extra Literata files */ color: var(--muted); margin: -6px 0 14px; }
+.tn-orig { font: italic 400 15px/1.4 var(--system); /* system italic: Inter has no italic here, and Turkish would pull in its 83KB latin-ext file */ color: var(--muted); margin: -6px 0 14px; }
 .tn-meta-row { padding-bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .tn-featured { margin: 18px 0; }
 .tn-featured img { width: 100%; border-radius: var(--radius); }
@@ -420,8 +427,6 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 /* pressed state for links and buttons; images stay still, the headline colour gives hover feedback */
 :is(a, button):active { opacity: .72; }
 
-/* small headings (16-22px) read cleaner without the display headlines' negative tracking */
-:is(.tn-card, .tn-wire, .tn-list, .tn-river) :is(h2, h3) { letter-spacing: 0; }
 /* fingers need 44px: top bar links, the theme button and tags grow on touch screens only */
 @media (pointer: coarse) {
 	.tn-topbar a, .tn-tags a, .tn-crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
@@ -507,7 +512,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 	.tn-masthead { padding-block: 22px 18px; }
 	.tn-section { padding: 64px 0 0; }
 	.tn-lead { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); padding: 28px 0; }
-	.tn-lead-main h2 { font-size: clamp(32px, 4vw, 58px); letter-spacing: -.02em; }
+	.tn-lead-main h2 { font-size: clamp(32px, 4vw, 58px); } /* no negative tracking: Piazzolla is already narrow */
 	.tn-cat-block { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 	.tn-cat-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.tn-related .tn-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
