@@ -378,7 +378,6 @@ function tn_video_ids() {
 }
 add_action( 'save_post_post', function () {
 	delete_transient( 'tn_videos' );
-	delete_transient( 'tn_mega' );
 } );
 
 /**
@@ -645,9 +644,15 @@ function tn_primary_menu() {
 				}
 				return $items;
 			};
+			// a top-level section link gets its dropdown of newest stories
+			$drop = function ( $html, $item, $depth ) {
+				return 0 === $depth && 'category' === $item->object ? $html . tn_drop_html( (int) $item->object_id, $item->url ) : $html;
+			};
 			add_filter( 'wp_nav_menu_objects', $no_desc );
+			add_filter( 'walker_nav_menu_start_el', $drop, 20, 3 );
 			wp_nav_menu( $args + array( 'menu' => $locs[ $loc ] ) );
 			remove_filter( 'wp_nav_menu_objects', $no_desc );
+			remove_filter( 'walker_nav_menu_start_el', $drop, 20 );
 			return;
 		}
 	}
@@ -656,33 +661,29 @@ function tn_primary_menu() {
 	echo $videos . '</ul>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built above, URL escaped
 }
 
-/**
- * «Όλες οι ενότητες» panel under the menu on wide screens: each front-page section with its two newest stories.
- * Hidden until footer.php's script opens it; without script the menu row is all there is.
- */
-function tn_mega_menu() {
-	$ids = get_transient( 'tn_mega' );
+/** IDs of a category's three newest stories, for its dropdown in the menu; cached until a story in it is saved. */
+function tn_drop_ids( $cat ) {
+	$ids = get_transient( 'tn_drop_' . $cat );
 	if ( false === $ids ) {
-		$ids = array();
-		foreach ( TN_HOME_SECTIONS as $cat ) {
-			$ids[ $cat ] = get_posts( array( 'cat' => $cat, 'posts_per_page' => 2, 'fields' => 'ids', 'no_found_rows' => true ) );
-		}
-		set_transient( 'tn_mega', $ids, HOUR_IN_SECONDS ); // also cleared when a story is saved
+		$ids = get_posts( array( 'cat' => $cat, 'posts_per_page' => 3, 'fields' => 'ids', 'no_found_rows' => true ) );
+		set_transient( 'tn_drop_' . $cat, $ids, HOUR_IN_SECONDS );
 	}
-	echo '<div class="tn-mega" id="tn-mega" hidden><div class="tn-wrap"><div class="tn-mega-grid">';
-	foreach ( $ids as $cat => $posts ) {
-		$term = get_category( $cat );
-		if ( ! $term || is_wp_error( $term ) ) {
-			continue;
-		}
-		printf( '<section><h2><a href="%s">%s</a></h2><ul>', esc_url( get_category_link( $term ) ), esc_html( $term->name ) );
-		foreach ( $posts as $id ) {
-			$dt = get_post_datetime( $id );
-			printf( '<li><a href="%s">%s</a>%s</li>', esc_url( get_permalink( $id ) ), esc_html( get_the_title( $id ) ), $dt ? '<time datetime="' . esc_attr( $dt->format( 'c' ) ) . '">' . esc_html( tn_greek_date( $dt, 'short' ) ) . '</time>' : '' );
-		}
-		echo '</ul></section>';
+	return (array) $ids;
+}
+add_action( 'save_post_post', function ( $post_id ) {
+	foreach ( wp_get_post_categories( $post_id ) as $cat ) {
+		delete_transient( 'tn_drop_' . $cat );
 	}
-	printf( '</div><p class="tn-mega-end"><a href="%s">Βίντεο</a><a href="%s">Όλη η επικαιρότητα</a></p></div></div>', esc_url( tn_videos_url() ), esc_url( get_category_link( 366 ) ) );
+} );
+
+/** A section's dropdown under its menu link: its three newest stories and «Όλη η ενότητα»; '' when it has none. */
+function tn_drop_html( $cat, $url ) {
+	$out = '';
+	foreach ( tn_drop_ids( $cat ) as $id ) {
+		$dt   = get_post_datetime( $id );
+		$out .= sprintf( '<li><a href="%s">%s</a>%s</li>', esc_url( get_permalink( $id ) ), esc_html( get_the_title( $id ) ), $dt ? '<time datetime="' . esc_attr( $dt->format( 'c' ) ) . '">' . esc_html( tn_greek_date( $dt, 'short' ) ) . '</time>' : '' );
+	}
+	return $out ? sprintf( '<div class="tn-drop"><ul>%s</ul><a class="tn-drop-all" href="%s">Όλη η ενότητα</a></div>', $out, esc_url( $url ) ) : '';
 }
 
 /** Link to a published page by its address (e.g. 'contact'), or '' when there is none. */

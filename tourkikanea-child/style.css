@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.28.0
+Version:     1.29.0
 Text Domain: tourkikanea
 */
 
@@ -139,7 +139,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-menu li { position: relative; }
 .tn-menu a { display: block; padding: 12px 0; font-size: 16px; font-weight: 600; }
 .tn-menu :is(.current-menu-item, .current-cat) > a { color: var(--accent); }
-.tn-menu .sub-menu { display: none; }
+.tn-menu :is(.sub-menu, .tn-drop) { display: none; }
 .tn-search { display: flex; flex: 1; justify-content: flex-end; min-width: 0; }
 .tn-search input[type="search"] {
 	width: 100%; max-width: 220px; min-height: 36px; border: 1px solid var(--line); border-radius: var(--radius);
@@ -539,25 +539,24 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 	}
 	.tn-menu::-webkit-scrollbar { display: none; }
 	.tn-menu.is-fit { overflow: visible; }
-	.tn-menu li > :not(a) { display: none; } /* only the link: no description or template a plugin adds */
-	.tn-menu li[hidden] { display: none; }
-	.tn-mega-btn { display: block; flex: none; padding: 13px 12px; background: none; border: 0; cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; }
-	.tn-mega-btn[hidden] { display: none; }
-	.tn-mega-btn::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -3px; }
-	.tn-mega-btn[aria-expanded="true"]::after { rotate: 225deg; translate: 0 1px; }
-	/* the panel: every section with its two newest stories, under the bar, the page's width */
-	.tn-mega { position: absolute; left: 0; right: 0; top: 100%; background: var(--paper-2); border-bottom: 3px solid var(--ink); box-shadow: 0 16px 32px rgb(0 0 0 / .16); max-height: calc(100dvh - 140px); overflow-y: auto; }
-	.tn-mega[hidden] { display: none; }
-	.tn-nav .tn-mega .tn-wrap { display: block; padding-inline: 12px; } /* text lines up with the menu links above */
-	.tn-mega-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px var(--gap); padding: 28px 0 8px; }
-	.tn-mega h2 { margin: 0 0 10px; font: 700 15px var(--sans); }
-	.tn-mega h2 a:hover { color: var(--accent); }
-	.tn-mega ul { list-style: none; margin: 0; padding: 0; }
-	.tn-mega li + li { margin-top: 12px; }
-	.tn-mega li a { display: block; font: 15px/1.4 var(--serif); color: var(--ink); }
-	@media (hover: hover) { .tn-mega li a:hover { color: var(--accent); } }
-	.tn-mega time { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
-	.tn-mega-end { display: flex; gap: 24px; margin: 20px 0 0; padding: 14px 0 18px; border-top: 1px solid var(--line); font-weight: 600; }
+	.tn-menu > li > :not(a, .tn-more-btn, .tn-more-list, .tn-drop) { display: none; } /* only the link: no description or template a plugin adds */
+	.tn-more-btn { display: block; padding: 13px 12px; background: none; border: 0; cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+	.tn-more-btn::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -3px; }
+	.tn-more-list { display: none; position: absolute; right: 0; top: 100%; z-index: 60; min-width: 260px; margin: 0; padding: 8px 0; list-style: none; background: var(--paper-2); border: 1px solid var(--line); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+	.tn-menu-more.is-open .tn-more-list { display: block; }
+	.tn-more-list a { padding: 10px 16px; color: var(--ink); }
+	.tn-more-list a::after { display: none; }
+	/* each section's dropdown: its three newest stories, on hover or keyboard focus */
+	.tn-menu .tn-drop { display: block; position: absolute; left: 0; top: 100%; z-index: 60; width: 340px; padding: 12px 16px 14px; background: var(--paper-2); border: 1px solid var(--line); box-shadow: 0 8px 24px rgb(0 0 0 / .18); visibility: hidden; opacity: 0; transition: opacity .15s ease-out, visibility 0s .15s; }
+	.tn-menu li:is(:hover, :focus-within) > .tn-drop { visibility: visible; opacity: 1; transition-delay: .12s, .12s; } /* a short wait so a passing pointer opens nothing */
+	.tn-drop ul { list-style: none; margin: 0; padding: 0; }
+	.tn-drop li + li { margin-top: 12px; }
+	.tn-menu .tn-drop a { padding: 0; white-space: normal; font: 15px/1.4 var(--serif); color: var(--ink); }
+	.tn-menu .tn-drop a::after { display: none; }
+	@media (hover: hover) { .tn-menu .tn-drop a:hover { color: var(--accent); } }
+	.tn-drop time { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+	.tn-menu .tn-drop .tn-drop-all { display: inline-block; margin-top: 14px; font: 600 14px var(--sans); color: var(--accent); }
+	.tn-menu .tn-more-list .tn-drop { display: none; }
 	.tn-menu a { position: relative; padding: 13px 12px; border-top: 0; font-size: 15px; white-space: nowrap; }
 	/* accent bar under the current section; on hover or focus it slides in from the left */
 	.tn-menu a::after {
