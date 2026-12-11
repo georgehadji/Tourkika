@@ -84,7 +84,7 @@
 	if (!menu || !wide) return;
 	var items = [].slice.call(menu.children), more = document.createElement('li');
 	more.className = 'tn-menu-more';
-	more.innerHTML = '<button class="tn-more-btn" type="button" aria-expanded="false">Περισσότερα</button><ul class="tn-more-list"></ul>';
+	more.innerHTML = '<button class="tn-more-btn" type="button" aria-expanded="false" aria-controls="tn-more-list">Περισσότερα</button><ul class="tn-more-list" id="tn-more-list"></ul>';
 	var btn = more.firstChild, list = more.lastChild;
 	// past the edge: the last item shown ends beyond the menu's right side (dropdowns are not counted)
 	var over = function () { var last = menu.lastElementChild; return last && last.getBoundingClientRect().right > menu.getBoundingClientRect().right + 1; };
@@ -104,6 +104,16 @@
 	btn.addEventListener('click', function () { show(!more.classList.contains('is-open')); });
 	document.addEventListener('click', function (e) { if (!more.contains(e.target)) show(false); });
 	document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && more.classList.contains('is-open')) { show(false); btn.focus(); } });
+	// Tabbing past the list closes it, as a click elsewhere does.
+	more.addEventListener('focusout', function (e) { if (!more.contains(e.relatedTarget)) show(false); });
+	// Escape shuts the section dropdown under the pointer until the pointer leaves that section.
+	document.addEventListener('keydown', function (e) {
+		if (e.key !== 'Escape') return;
+		[].forEach.call(menu.querySelectorAll(':scope > li:hover'), function (li) {
+			li.classList.add('is-shut');
+			li.addEventListener('mouseleave', function () { li.classList.remove('is-shut'); }, { once: true });
+		});
+	});
 })();
 // Dates under a day old read "πριν από 2 ώρες"; computed here so cached pages stay right.
 (function () {
