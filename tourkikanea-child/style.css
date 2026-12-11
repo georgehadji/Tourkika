@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.29.0
+Version:     1.29.1
 Text Domain: tourkikanea
 */
 
@@ -547,8 +547,14 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 	.tn-more-list a { padding: 10px 16px; color: var(--ink); }
 	.tn-more-list a::after { display: none; }
 	/* each section's dropdown: its three newest stories, on hover or keyboard focus */
-	.tn-menu .tn-drop { display: block; position: absolute; left: 0; top: 100%; z-index: 60; width: 340px; padding: 12px 16px 14px; background: var(--paper-2); border: 1px solid var(--line); box-shadow: 0 8px 24px rgb(0 0 0 / .18); visibility: hidden; opacity: 0; transition: opacity .15s ease-out, visibility 0s .15s; }
-	.tn-menu li:is(:hover, :focus-within) > .tn-drop { visibility: visible; opacity: 1; transition-delay: .12s, .12s; } /* a short wait so a passing pointer opens nothing */
+	/* display: none while closed, so the pictures load only for a dropdown someone opens */
+	.tn-menu .tn-drop { display: none; position: absolute; left: 0; top: 100%; z-index: 60; width: 400px; padding: 14px 16px; background: var(--paper-2); border: 1px solid var(--line); box-shadow: 0 8px 24px rgb(0 0 0 / .18); opacity: 0; transition: opacity .15s ease-out, display .15s allow-discrete; }
+	.tn-menu > li:is(:hover, :focus-within) > .tn-drop { display: block; opacity: 1; transition-delay: .12s; } /* a short wait so a passing pointer opens nothing */
+	@starting-style { .tn-menu > li:is(:hover, :focus-within) > .tn-drop { opacity: 0; } }
+	.tn-drop li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: start; }
+	.tn-drop li > div:only-child { grid-column: 1 / -1; } /* no picture: the title takes the row */
+	.tn-menu .tn-drop .tn-drop-img { display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius); background: var(--line); }
+	.tn-drop-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
 	.tn-drop ul { list-style: none; margin: 0; padding: 0; }
 	.tn-drop li + li { margin-top: 12px; }
 	.tn-menu .tn-drop a { padding: 0; white-space: normal; font: 15px/1.4 var(--serif); color: var(--ink); }

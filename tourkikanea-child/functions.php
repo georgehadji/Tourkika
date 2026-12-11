@@ -681,7 +681,15 @@ function tn_drop_html( $cat, $url ) {
 	$out = '';
 	foreach ( tn_drop_ids( $cat ) as $id ) {
 		$dt   = get_post_datetime( $id );
-		$out .= sprintf( '<li><a href="%s">%s</a>%s</li>', esc_url( get_permalink( $id ) ), esc_html( get_the_title( $id ) ), $dt ? '<time datetime="' . esc_attr( $dt->format( 'c' ) ) . '">' . esc_html( tn_greek_date( $dt, 'short' ) ) . '</time>' : '' );
+		$url  = esc_url( get_permalink( $id ) );
+		$img  = get_the_post_thumbnail( $id, 'medium', array( 'loading' => 'lazy', 'alt' => '', 'sizes' => '96px' ) ); // lazy: loads only when the dropdown is first shown
+		$out .= sprintf(
+			'<li>%s<div><a href="%s">%s</a>%s</div></li>',
+			$img ? '<a class="tn-drop-img" href="' . $url . '" tabindex="-1" aria-hidden="true">' . $img . '</a>' : '',
+			$url,
+			esc_html( get_the_title( $id ) ),
+			$dt ? '<time datetime="' . esc_attr( $dt->format( 'c' ) ) . '">' . esc_html( tn_greek_date( $dt, 'short' ) ) . '</time>' : ''
+		);
 	}
 	return $out ? sprintf( '<div class="tn-drop"><ul>%s</ul><a class="tn-drop-all" href="%s">Όλη η ενότητα</a></div>', $out, esc_url( $url ) ) : '';
 }
