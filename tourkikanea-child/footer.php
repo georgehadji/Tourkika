@@ -321,7 +321,56 @@
 		var r = dlg.getBoundingClientRect();
 		if (e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dlg.close();
 	});
+	// Phones: the sheet follows the finger down; let go fast or past half its height and it closes.
+	var phone = matchMedia('(max-width: 760px)'), y0 = null, dy = 0, pts = [];
+	dlg.addEventListener('pointerdown', function (e) {
+		if (!phone.matches || e.button > 0 || list.contains(e.target) || e.target.closest('button')) return;
+		y0 = e.clientY; dy = 0; pts = [[e.timeStamp, e.clientY]];
+		dlg.setPointerCapture(e.pointerId);
+		dlg.style.transition = 'none';
+	});
+	dlg.addEventListener('pointermove', function (e) {
+		if (y0 === null) return;
+		dy = e.clientY - y0;
+		var h = dlg.offsetHeight, up = -dy; // upward it resists more the further it goes
+		dlg.style.translate = '0 ' + (dy < 0 ? -(up * h * .55 / (h + .55 * up)) : dy) + 'px';
+		pts.push([e.timeStamp, e.clientY]); if (pts.length > 5) pts.shift();
+	});
+	var drop = function () {
+		if (y0 === null) return;
+		y0 = null;
+		var a = pts[0], b = pts[pts.length - 1], v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]) * 1000; // px/s at release
+		dlg.style.transition = ''; dlg.style.translate = ''; // CSS takes over from where the finger left it
+		if (dy + v / 1000 * .998 / (1 - .998) > dlg.offsetHeight / 2) dlg.close();
+	};
+	dlg.addEventListener('pointerup', drop);
+	dlg.addEventListener('pointercancel', drop);
 	sync();
+})();
+// Thumbnails still loading fade in when they arrive.
+document.querySelectorAll('.tn-thumb img').forEach(function (img) {
+	if (img.complete) return;
+	img.classList.add('tn-fade');
+	var done = function () { img.classList.remove('tn-fade'); };
+	img.addEventListener('load', done, { once: true });
+	img.addEventListener('error', done, { once: true });
+});
+// Phones, articles: the bar slides away while reading down and comes back on the first move up.
+(function () {
+	var nav = document.querySelector('.single .tn-nav');
+	if (!nav) return;
+	var wide = matchMedia('(min-width: 1025px)'), last = scrollY, busy = false;
+	addEventListener('scroll', function () {
+		if (busy) return;
+		busy = true;
+		requestAnimationFrame(function () {
+			busy = false;
+			var y = scrollY, d = y - last;
+			if (Math.abs(d) < 8) return; // ignore jitter
+			nav.classList.toggle('is-tucked', d > 0 && y > nav.offsetHeight * 2 && !wide.matches && !nav.classList.contains('is-open'));
+			last = y;
+		});
+	}, { passive: true });
 })();
 </script>
 <?php wp_footer(); ?>
