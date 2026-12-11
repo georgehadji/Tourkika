@@ -25,6 +25,7 @@
 				<?php if ( tn_page_url( 'contact' ) ) : ?>
 					<a href="<?php echo esc_url( tn_page_url( 'contact' ) ); ?>">Επικοινωνία</a>
 				<?php endif; ?>
+				<button class="tn-saved-btn" type="button" aria-haspopup="dialog" aria-controls="tn-saved" hidden>Αποθηκευμένα</button>
 				<button class="tn-theme" type="button" hidden>Σκούρο θέμα</button>
 			</span>
 		</div>
@@ -51,7 +52,7 @@
 		<div class="tn-wrap">
 			<button class="tn-menu-toggle" type="button" aria-expanded="false" aria-controls="tn-menu">Ενότητες</button>
 			<?php tn_primary_menu(); ?>
-			<form class="tn-search" role="search" method="get" action="<?php echo esc_url( home_url( '/' ) ); ?>">
+			<form class="tn-search" role="search" method="get" action="<?php echo esc_url( home_url( '/' ) ); ?>" data-api="<?php echo esc_url( rest_url( 'wp/v2/search' ) ); ?>">
 				<label class="screen-reader-text" for="tn-s">Αναζήτηση</label>
 				<input id="tn-s" type="search" name="s" placeholder="Αναζήτηση…" value="<?php echo esc_attr( get_search_query() ); ?>">
 			</form>

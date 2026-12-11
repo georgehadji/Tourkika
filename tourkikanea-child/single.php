@@ -35,6 +35,9 @@ get_header();
 							?>
 							<span class="tn-meta">Ενημερώθηκε <time datetime="<?php echo esc_attr( $tn_mod->format( 'c' ) ); ?>" data-rel><?php echo esc_html( tn_greek_date( $tn_mod, 'time' ) ); ?></time></span>
 						<?php endif; ?>
+						<?php if ( ! $tn_live ) : ?>
+							<span class="tn-meta"><?php echo esc_html( tn_read_time() ); ?></span>
+						<?php endif; ?>
 					</div>
 				</header>
 
@@ -67,6 +70,7 @@ get_header();
 					<a href="https://twitter.com/intent/tweet?url=<?php echo $tn_url; ?>&amp;text=<?php echo $tn_title; // phpcs:ignore ?>" target="_blank" rel="noopener">X</a>
 					<a href="https://api.whatsapp.com/send?text=<?php echo $tn_title . '%20' . $tn_url; // phpcs:ignore ?>" target="_blank" rel="noopener">WhatsApp</a>
 					<a href="viber://forward?text=<?php echo $tn_title . '%20' . $tn_url; // phpcs:ignore ?>">Viber</a>
+					<button class="tn-save" type="button" aria-pressed="false" data-title="<?php echo esc_attr( wp_strip_all_tags( get_the_title() ) ); ?>" hidden>Αποθήκευση</button>
 				</div>
 
 				<?php tn_newsletter_block(); ?>

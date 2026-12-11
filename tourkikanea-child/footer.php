@@ -62,6 +62,13 @@
 	</div>
 </footer>
 
+<dialog class="tn-saved" id="tn-saved" aria-labelledby="tn-saved-title">
+	<h2 id="tn-saved-title">Αποθηκευμένα άρθρα</h2>
+	<p>Μένουν μόνο σε αυτή τη συσκευή.</p>
+	<ul></ul>
+	<form method="dialog"><button type="submit">Κλείσιμο</button></form>
+</dialog>
+
 <script>
 (function () {
 	var nav = document.querySelector('.tn-nav'), btn = nav && nav.querySelector('.tn-menu-toggle');
@@ -169,6 +176,146 @@
 			navigator.share({ title: document.title, url: location.href }).catch(function () {});
 		});
 	}
+})();
+// Stories new since the reader's last visit get «Νέο», counted in the top bar. The browser keeps the time; nothing leaves it.
+(function () {
+	var prev;
+	try {
+		prev = sessionStorage.getItem('tn-prev'); // one visit = one browser session, so reloads keep the marks
+		if (prev === null) { prev = localStorage.getItem('tn-last') || '0'; sessionStorage.setItem('tn-prev', prev); }
+		localStorage.setItem('tn-last', String(Date.now()));
+	} catch (e) { return; }
+	prev = +prev;
+	if (!prev) return; // first visit: everything is new, so nothing is marked
+	var seen = {};
+	document.querySelectorAll('main time[datetime]').forEach(function (t) {
+		var item = t.closest('.tn-card, li, .tn-lead-main, .tn-river article'), a = item && item.querySelector('h2 a, h3 a');
+		if (!a || !(Date.parse(t.dateTime) > prev)) return;
+		item.classList.add('tn-new');
+		seen[a.href] = 1;
+	});
+	var n = Object.keys(seen).length, end = document.querySelector('.tn-topbar-end');
+	if (!n || !end) return;
+	var c = document.createElement('span');
+	c.className = 'tn-new-count';
+	c.innerHTML = n + (n === 1 ? ' νέο' : ' νέα') + '<span> από την τελευταία σας επίσκεψη</span>';
+	end.insertBefore(c, end.firstChild);
+})();
+// Search answers while the reader types: the first six matching articles, from WordPress's own search.
+(function () {
+	var form = document.querySelector('.tn-search'), input = form && form.querySelector('input'), api = form && form.dataset.api;
+	if (!input || !api || !window.fetch) return;
+	var box = document.createElement('div'), timer, seq = 0;
+	box.className = 'tn-suggest';
+	box.hidden = true;
+	box.setAttribute('aria-live', 'polite');
+	form.appendChild(box);
+	input.setAttribute('autocomplete', 'off');
+	var hide = function () { box.hidden = true; };
+	var decode = function (s) { var d = document.createElement('textarea'); d.innerHTML = s; return d.value; }; // titles arrive as HTML (&#8211;)
+	var item = function (href, text, cls) {
+		var li = document.createElement('li'), a = document.createElement('a');
+		a.href = href; a.textContent = text; if (cls) li.className = cls;
+		li.appendChild(a); return li;
+	};
+	var render = function (list, q) {
+		var ul = document.createElement('ul');
+		list.forEach(function (r) { ul.appendChild(item(r.url, decode(r.title))); });
+		ul.appendChild(item(form.action + (form.action.indexOf('?') < 0 ? '?' : '&') + 's=' + encodeURIComponent(q), list.length ? 'Όλα τα αποτελέσματα' : 'Κανένα άρθρο ακόμα: αναζήτηση σε όλο το site', 'tn-suggest-all'));
+		box.replaceChildren(ul);
+		box.hidden = false;
+	};
+	input.addEventListener('input', function () {
+		clearTimeout(timer);
+		var q = input.value.trim(), my = ++seq;
+		if (q.length < 3) return hide();
+		timer = setTimeout(function () {
+			fetch(api + (api.indexOf('?') < 0 ? '?' : '&') + 'subtype=post&per_page=6&_fields=title,url&search=' + encodeURIComponent(q))
+				.then(function (r) { return r.ok ? r.json() : []; })
+				.then(function (list) { if (my === seq) render(list, q); })
+				.catch(function () {});
+		}, 250);
+	});
+	// Down arrow steps from the box into the results; Escape closes them and returns to the box.
+	form.addEventListener('keydown', function (e) {
+		var links = [].slice.call(box.querySelectorAll('a')), i = links.indexOf(document.activeElement);
+		if (e.key === 'Escape' && !box.hidden) { hide(); input.focus(); }
+		else if (box.hidden || !links.length) return;
+		else if (e.key === 'ArrowDown') { e.preventDefault(); links[Math.min(i + 1, links.length - 1)].focus(); }
+		else if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (i ? links[i - 1] : input).focus(); }
+	});
+	form.addEventListener('focusout', function (e) { if (!form.contains(e.relatedTarget)) hide(); });
+	document.addEventListener('click', function (e) { if (!form.contains(e.target)) hide(); });
+})();
+// Selecting a sentence in an article offers to share it as a quote with the link.
+(function () {
+	var body = document.querySelector('.tn-article .tn-content');
+	if (!body || !window.getSelection) return;
+	var btn = document.createElement('button'), quote = '', timer;
+	btn.type = 'button';
+	btn.className = 'tn-quote-share';
+	btn.textContent = 'Κοινοποίηση αποσπάσματος';
+	btn.hidden = true;
+	document.body.appendChild(btn);
+	btn.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the selection while clicking
+	document.addEventListener('selectionchange', function () {
+		clearTimeout(timer);
+		timer = setTimeout(function () {
+			var sel = getSelection(), text = sel.toString().replace(/\s+/g, ' ').trim();
+			if (text.length < 12 || !sel.rangeCount || !body.contains(sel.anchorNode) || !body.contains(sel.focusNode)) { btn.hidden = true; return; }
+			quote = text.length > 220 ? text.slice(0, 219) + '…' : text;
+			var r = sel.getRangeAt(0).getBoundingClientRect();
+			btn.hidden = false;
+			// under the selection: the phone's own copy menu sits above it
+			btn.style.top = (r.bottom + scrollY + 8) + 'px';
+			btn.style.left = Math.max(8, Math.min(r.left + scrollX + r.width / 2 - btn.offsetWidth / 2, document.documentElement.clientWidth - btn.offsetWidth - 8)) + 'px';
+		}, 150);
+	});
+	btn.addEventListener('click', function () {
+		var msg = '«' + quote + '»', url = location.origin + location.pathname;
+		if (navigator.share) navigator.share({ text: msg, url: url }).catch(function () {});
+		else window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(msg) + '&url=' + encodeURIComponent(url), '_blank', 'noopener');
+		btn.hidden = true;
+	});
+})();
+// «Αποθήκευση» keeps an article for later in this browser; «Αποθηκευμένα» in the top bar lists them.
+(function () {
+	var KEY = 'tn-saved', dlg = document.getElementById('tn-saved'), open = document.querySelector('.tn-saved-btn'), save = document.querySelector('.tn-save');
+	if (!dlg || !dlg.showModal) return;
+	var load = function () { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } };
+	var store = function (l) { try { localStorage.setItem(KEY, JSON.stringify(l)); } catch (e) {} };
+	var here = location.origin + location.pathname;
+	var has = function (l) { return l.some(function (s) { return s.url === here; }); };
+	var sync = function () {
+		var l = load();
+		open.hidden = !l.length;
+		open.textContent = 'Αποθηκευμένα (' + l.length + ')';
+		if (save) { save.hidden = false; save.setAttribute('aria-pressed', has(l) ? 'true' : 'false'); save.textContent = has(l) ? 'Αποθηκεύτηκε' : 'Αποθήκευση'; }
+	};
+	if (save) save.addEventListener('click', function () {
+		var l = load().filter(function (s) { return s.url !== here; });
+		if (save.getAttribute('aria-pressed') !== 'true') l.unshift({ url: here, title: save.dataset.title });
+		store(l.slice(0, 50));
+		sync();
+	});
+	var list = dlg.querySelector('ul');
+	var fill = function () {
+		list.replaceChildren();
+		load().forEach(function (s) {
+			var li = document.createElement('li'), a = document.createElement('a'), rm = document.createElement('button');
+			a.href = s.url; a.textContent = s.title;
+			rm.type = 'button'; rm.textContent = 'Αφαίρεση'; rm.setAttribute('aria-label', 'Αφαίρεση: ' + s.title);
+			rm.addEventListener('click', function () {
+				store(load().filter(function (x) { return x.url !== s.url; }));
+				sync(); fill();
+				if (!list.children.length) dlg.close();
+			});
+			li.append(a, rm); list.appendChild(li);
+		});
+	};
+	open.addEventListener('click', function () { fill(); dlg.showModal(); });
+	dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); }); // a click on the backdrop closes it
+	sync();
 })();
 </script>
 <?php wp_footer(); ?>
