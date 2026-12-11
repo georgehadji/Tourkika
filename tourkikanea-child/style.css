@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.27.0
+Version:     1.27.1
 Text Domain: tourkikanea
 */
 
@@ -533,12 +533,10 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 	.tn-menu-toggle { display: none; }
 	.tn-nav .tn-wrap { flex-wrap: nowrap; }
 	.tn-menu {
-		display: flex; flex: 1; flex-direction: row; flex-wrap: nowrap; order: 0; max-height: none;
-		overflow-x: auto; overflow-y: visible; scrollbar-width: none;
-		/* fade the right edge so hidden items read as scrollable */
-		mask-image: linear-gradient(to right, var(--ink) calc(100% - 24px), transparent); /* taste-skill-ignore: edge-fade mask on the scrolling menu, not a fill */
+		/* every section in view: a long menu takes a second row instead of hiding items off the edge */
+		display: flex; flex: 1; flex-direction: row; flex-wrap: wrap; order: 0; max-height: none;
 	}
-	.tn-menu::-webkit-scrollbar { display: none; }
+	.tn-menu li > :not(a) { display: none; } /* only the link: no description or template a plugin adds */
 	.tn-menu a { position: relative; padding: 13px 12px; border-top: 0; font-size: 15px; white-space: nowrap; }
 	/* accent bar under the current section; on hover or focus it slides in from the left */
 	.tn-menu a::after {
@@ -548,9 +546,6 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 	.tn-menu a:focus-visible::after,
 	.tn-menu :is(.current-menu-item, .current-cat) > a::after { scale: 1 1; }
 	@media (hover: hover) { .tn-menu a:hover::after { scale: 1 1; } }
-	/* a touchpad flick through the menu comes to rest at the start of a section, never mid-word */
-	.tn-menu { scroll-snap-type: x proximity; }
-	.tn-menu li { scroll-snap-align: start; }
 	.tn-search { flex: none; }
 	.tn-search input[type="search"] { width: 170px; font-size: 14px; }
 	.tn-lead { grid-template-columns: minmax(0, 5fr) minmax(0, 2fr); }

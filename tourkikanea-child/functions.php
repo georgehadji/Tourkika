@@ -637,7 +637,16 @@ function tn_primary_menu() {
 	$locs = get_nav_menu_locations();
 	foreach ( array( 'tn-primary', 'primary', 'menu-1', 'main-menu', 'main', 'header' ) as $loc ) {
 		if ( ! empty( $locs[ $loc ] ) && wp_get_nav_menu_object( $locs[ $loc ] ) ) {
+			// a category item carries its category's description; a plugin printed it under the name
+			$no_desc = function ( $items ) {
+				foreach ( $items as $item ) {
+					$item->description = '';
+				}
+				return $items;
+			};
+			add_filter( 'wp_nav_menu_objects', $no_desc );
 			wp_nav_menu( $args + array( 'menu' => $locs[ $loc ] ) );
+			remove_filter( 'wp_nav_menu_objects', $no_desc );
 			return;
 		}
 	}
