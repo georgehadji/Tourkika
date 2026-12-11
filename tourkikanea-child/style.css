@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.27.1
+Version:     1.27.2
 Text Domain: tourkikanea
 */
 
@@ -533,10 +533,19 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 	.tn-menu-toggle { display: none; }
 	.tn-nav .tn-wrap { flex-wrap: nowrap; }
 	.tn-menu {
-		/* every section in view: a long menu takes a second row instead of hiding items off the edge */
-		display: flex; flex: 1; flex-direction: row; flex-wrap: wrap; order: 0; max-height: none;
+		/* one row; footer.php moves what does not fit into «Περισσότερα». Without script the row scrolls. */
+		display: flex; flex: 1; min-width: 0; flex-direction: row; flex-wrap: nowrap; order: 0; max-height: none;
+		overflow-x: auto; scrollbar-width: none;
 	}
-	.tn-menu li > :not(a) { display: none; } /* only the link: no description or template a plugin adds */
+	.tn-menu::-webkit-scrollbar { display: none; }
+	.tn-menu.is-fit { overflow: visible; }
+	.tn-menu li > :not(a, .tn-more-btn, .tn-more-list) { display: none; } /* only the link: no description or template a plugin adds */
+	.tn-more-btn { display: block; padding: 13px 12px; background: none; border: 0; cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+	.tn-more-btn::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -3px; }
+	.tn-more-list { display: none; position: absolute; right: 0; top: 100%; z-index: 60; min-width: 260px; margin: 0; padding: 8px 0; list-style: none; background: var(--paper-2); border: 1px solid var(--line); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+	.tn-menu-more.is-open .tn-more-list { display: block; }
+	.tn-more-list a { padding: 10px 16px; color: var(--ink); }
+	.tn-more-list a::after { display: none; }
 	.tn-menu a { position: relative; padding: 13px 12px; border-top: 0; font-size: 15px; white-space: nowrap; }
 	/* accent bar under the current section; on hover or focus it slides in from the left */
 	.tn-menu a::after {

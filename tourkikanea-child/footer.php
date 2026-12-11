@@ -73,6 +73,31 @@
 		btn.focus();
 	});
 })();
+// Wide screens: the menu keeps one row; sections that do not fit go under «Περισσότερα».
+(function () {
+	var menu = document.getElementById('tn-menu'), wide = window.matchMedia && matchMedia('(min-width: 1025px)');
+	if (!menu || !wide) return;
+	var items = [].slice.call(menu.children), more = document.createElement('li');
+	more.className = 'tn-menu-more';
+	more.innerHTML = '<button class="tn-more-btn" type="button" aria-expanded="false">Περισσότερα</button><ul class="tn-more-list"></ul>';
+	var btn = more.firstChild, list = more.lastChild;
+	var show = function (open) { more.classList.toggle('is-open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+	var fit = function () {
+		show(false);
+		items.forEach(function (li) { menu.appendChild(li); });
+		if (more.parentNode) menu.removeChild(more);
+		if (!wide.matches || menu.scrollWidth <= menu.clientWidth) return;
+		menu.appendChild(more);
+		for (var i = items.length - 1; i >= 0 && menu.scrollWidth > menu.clientWidth; i--) list.insertBefore(items[i], list.firstChild);
+	};
+	menu.classList.add('is-fit');
+	fit();
+	if (document.fonts) document.fonts.ready.then(fit);
+	var raf; window.addEventListener('resize', function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); });
+	btn.addEventListener('click', function () { show(!more.classList.contains('is-open')); });
+	document.addEventListener('click', function (e) { if (!more.contains(e.target)) show(false); });
+	document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && more.classList.contains('is-open')) { show(false); btn.focus(); } });
+})();
 // Dates under a day old read "πριν από 2 ώρες"; computed here so cached pages stay right.
 (function () {
 	var now = Date.now();
