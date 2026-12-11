@@ -63,6 +63,11 @@ ok( 'page: plugin template is not', ! tn_is_own_view() );
 $P = function ( $n ) { return str_repeat( '<p>x</p>', $n ); };
 ok( 'ad: after 3rd paragraph', $P( 3 ) . 'AD' . $P( 2 ) === tn_after_paragraph( $P( 5 ), 'AD' ) );
 ok( 'ad: short article untouched', $P( 4 ) === tn_after_paragraph( $P( 4 ), 'AD' ) );
+ok( 'ad: never right before a heading', $P( 3 ) . '<h2>h</h2><p>x</p>AD' . $P( 2 ) === tn_after_paragraph( $P( 3 ) . '<h2>h</h2>' . $P( 3 ), 'AD' ) );
+ok( 'ad: feed story with context left alone', $P( 3 ) . '<h2>h</h2>' . $P( 2 ) === tn_after_paragraph( $P( 3 ) . '<h2>h</h2>' . $P( 2 ), 'AD' ) );
+ok( 'lang: turkish letters', 'tr' === tn_title_lang( 'MSB: F35-F16 için olumlu yanıt alındı' ) );
+ok( 'lang: english', 'en' === tn_title_lang( 'Major shareholder sanctioned over Hezbollah ties' ) );
+ok( 'lang: plain ascii turkish', 'tr' === tn_title_lang( 'Erdogan Atina ziyareti' ) );
 $tw = '<blockquote class="twitter-tweet"><p lang="tr">a</p><p>b</p></blockquote>';
 ok( 'ad: tweet paragraphs not counted', $P( 2 ) . $tw . '<p>x</p>AD' . $P( 2 ) === tn_after_paragraph( $P( 2 ) . $tw . $P( 3 ), 'AD' ) );
 // Ad unit IDs: whatever is pasted, the 10-digit unit ID comes out.

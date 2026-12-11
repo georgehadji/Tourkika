@@ -17,7 +17,7 @@ get_header();
 					<h1><?php the_title(); ?></h1>
 					<?php $tn_orig = get_post_meta( get_the_ID(), 'tn_original_title', true ); ?>
 					<?php if ( $tn_orig ) : ?>
-						<p class="tn-orig" lang="tr"><?php echo esc_html( $tn_orig ); ?></p>
+						<p class="tn-orig" lang="<?php echo esc_attr( tn_title_lang( $tn_orig ) ); ?>"><?php echo esc_html( $tn_orig ); ?></p>
 					<?php endif; ?>
 					<div class="tn-meta-row">
 						<?php if ( 'live' === $tn_live ) : ?>

@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.22.0
+Version:     1.23.0
 Text Domain: tourkikanea
 */
 
@@ -243,7 +243,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 /* ---------- Single article ---------- */
 .tn-article { max-width: 760px; min-width: 0; }
 .tn-article-head h1 { font-size: clamp(26px, 6.5vw, 44px); margin: 2px 0 14px; }
-.tn-orig { font: italic 400 18px/1.4 var(--serif); color: var(--muted); margin: -6px 0 14px; }
+.tn-orig { font: italic 400 15px/1.4 var(--serif); color: var(--muted); margin: -6px 0 14px; }
 .tn-meta-row { padding-bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .tn-featured { margin: 18px 0; }
 .tn-featured img { width: 100%; border-radius: var(--radius); }
@@ -270,9 +270,9 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-content .aligncenter { display: block; margin-left: auto; margin-right: auto; }
 .tn-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0 0; padding: 0; list-style: none; }
 .tn-tags a { display: inline-block; font-size: 13px; padding: 8px 12px; background: var(--paper-2); border-radius: 999px; }
-.tn-share { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0; padding: 16px; background: var(--paper-2); border-radius: var(--radius); align-items: center; }
-.tn-share span { flex-basis: 100%; font-size: 15px; font-weight: 600; margin-right: 4px; }
-.tn-share :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; font: 600 14px var(--sans); color: inherit; background: var(--paper); padding: 0 14px; border: 0; border-radius: var(--radius); cursor: pointer; }
+.tn-share { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0; align-items: center; }
+.tn-share span { font-size: 14px; font-weight: 600; margin-right: 4px; }
+.tn-share :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; font: 600 14px var(--sans); color: inherit; background: none; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
 .tn-share .tn-share-native { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
 .tn-share .tn-share-native[hidden] { display: none; }
 /* Ads: room reserved so the text does not jump when the ad arrives; an unfilled slot folds away. */

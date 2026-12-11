@@ -588,6 +588,14 @@ function tn_list_item( $cat = true ) {
 	echo '</li>';
 }
 
+/** Language of an original headline: Turkish letters say tr, common English words say en, otherwise tr. */
+function tn_title_lang( $s ) {
+	if ( preg_match( '/[çğıöşüÇĞİÖŞÜ]/u', $s ) ) {
+		return 'tr';
+	}
+	return preg_match( '/\b(the|and|of|in|to|for|over|with|on|says)\b/i', $s ) ? 'en' : 'tr';
+}
+
 /** WP_Query with sane defaults for front-page blocks. */
 function tn_query( $args ) {
 	return new WP_Query( wp_parse_args( $args, array(
@@ -1157,6 +1165,10 @@ function tn_after_paragraph( $html, $insert, $n = 3 ) {
 		} else {
 			$depth = max( 0, $depth + ( '/' === $tag[1][0] ? -1 : 1 ) );
 		}
+	}
+	// Never right before a heading: it would cut a section (such as «Τι σημαίνει για την Ελλάδα») from the story above it.
+	if ( null !== $at && preg_match( '#^\s*<h[1-6]\b#i', substr( $html, $at ) ) ) {
+		return tn_after_paragraph( $html, $insert, $n + 1 );
 	}
 	// Needs at least two more paragraphs below the ad, so it never sits at the very end.
 	return null !== $at && $seen >= $n + 2 ? substr( $html, 0, $at ) . $insert . substr( $html, $at ) : $html;
