@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.19.2
+Version:     1.20.0
 Text Domain: tourkikanea
 */
 
@@ -122,6 +122,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 [data-theme="dark"] .tn-logo-dark { display: block !important; }
 .tn-footer .tn-logo img { margin-inline: 0; max-height: 40px; }
 .tn-tagline { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+@media (max-width: 599.98px) { .tn-tagline { display: none; } } /* three lines on a phone push the lead story down */
 
 .tn-nav { border-top: 3px solid var(--ink); position: sticky; top: 0; background: var(--paper-2); z-index: 50; }
 .tn-nav .tn-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -147,6 +148,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 /* ---------- Shared bits ---------- */
 .tn-cat { color: var(--accent); font-weight: 600; }
 .tn-meta { font-size: 13px; color: var(--muted); }
+.tn-meta a { padding-block: 4px; } /* 24px touch target without moving the line */
 .tn-source { color: var(--source); font-weight: 600; }
 @media (hover: hover) { a.tn-source:hover { color: var(--accent); } }
 .tn-thumb { display: block; position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--paper-2); border-radius: var(--radius); }

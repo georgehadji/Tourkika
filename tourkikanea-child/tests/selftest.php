@@ -15,6 +15,10 @@ $fails = 0;
 function ok( $l, $c ) { global $fails; echo ( $c ? 'PASS ' : 'FAIL ' ) . $l . "\n"; $fails += $c ? 0 : 1; }
 $dt = new DateTimeImmutable( '2026-12-07 14:05:00' );
 ok( 'date', '7 Δεκεμβρίου 2026' === tn_greek_date( $dt ) );
+$now = strtotime( '2026-12-11 12:00:00 UTC' );
+ok( 'recent: 29 days', tn_is_recent( '2026-11-12 12:00:00', 30, $now ) );
+ok( 'recent: 31 days is old', ! tn_is_recent( '2026-11-10 12:00:00', 30, $now ) );
+ok( 'recent: bad date is old', ! tn_is_recent( 'x', 30, $now ) );
 ok( 'time', '7 Δεκεμβρίου 2026, 14:05' === tn_greek_date( $dt, 'time' ) );
 ok( 'weekday', 'Δευτέρα, 7 Δεκεμβρίου 2026' === tn_greek_date( $dt, 'weekday' ) );
 ok( 'short', '7 Δεκ' === tn_greek_date( $dt, 'short' ) );

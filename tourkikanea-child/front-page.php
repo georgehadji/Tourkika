@@ -126,15 +126,24 @@ $tn_top = tn_query( array( 'posts_per_page' => 7 ) );
 		<?php
 	endif;
 
-	/* Category sections, two per row: lead card + headline list each. */
-	$tn_cats = array_values( array_filter( array_map( 'get_category', TN_HOME_SECTIONS ), function ( $c ) {
-		return $c instanceof WP_Term;
-	} ) );
+	/* Category sections, two per row: lead card + headline list each. A section whose newest story is over 30 days old is left out: old stories make the site look abandoned. */
+	$tn_blocks = array();
+	foreach ( TN_HOME_SECTIONS as $tn_id ) {
+		$tn_cat = get_category( $tn_id );
+		if ( ! $tn_cat instanceof WP_Term ) {
+			continue;
+		}
+		$tn_q = tn_query( array( 'cat' => $tn_cat->term_id, 'posts_per_page' => 5, 'post__not_in' => $tn_seen ) );
+		if ( $tn_q->have_posts() && tn_is_recent( $tn_q->posts[0]->post_date_gmt ) ) {
+			$tn_blocks[] = array( $tn_cat, $tn_q );
+			$tn_seen     = array_merge( $tn_seen, wp_list_pluck( $tn_q->posts, 'ID' ) );
+		}
+	}
 
-	foreach ( array_chunk( $tn_cats, 2 ) as $tn_pair ) :
+	foreach ( array_chunk( $tn_blocks, 2 ) as $tn_pair ) :
 		echo '<div class="tn-section"><div class="tn-cat-pair">';
-		foreach ( $tn_pair as $tn_cat ) :
-			$tn_q = tn_query( array( 'cat' => $tn_cat->term_id, 'posts_per_page' => 5, 'post__not_in' => $tn_seen ) );
+		foreach ( $tn_pair as $tn_block ) :
+			list( $tn_cat, $tn_q ) = $tn_block;
 			?>
 			<section aria-labelledby="tn-cat-<?php echo (int) $tn_cat->term_id; ?>">
 				<div class="tn-section-head">
@@ -145,7 +154,6 @@ $tn_top = tn_query( array( 'posts_per_page' => 7 ) );
 				$tn_j = 0;
 				while ( $tn_q->have_posts() ) :
 					$tn_q->the_post();
-					$tn_seen[] = get_the_ID();
 					if ( 0 === $tn_j ) {
 						tn_card( array( 'excerpt' => 22, 'cat' => false ) );
 						echo '<ul class="tn-list" style="margin-top:18px">';

@@ -595,6 +595,12 @@ function tn_query( $args ) {
 	) ) );
 }
 
+/** True if a post's GMT date ('Y-m-d H:i:s') falls within the last $days days. */
+function tn_is_recent( $date_gmt, $days = 30, $now = null ) {
+	$d = DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', (string) $date_gmt, new DateTimeZone( 'UTC' ) );
+	return $d && $d->getTimestamp() > ( null === $now ? time() : $now ) - $days * 86400;
+}
+
 /** Primary menu: our location, else the parent's main-menu location, else top categories. */
 function tn_primary_menu() {
 	// «Βίντεο» closes the menu whatever its source; it has no page or category for Appearance → Menus to offer.
