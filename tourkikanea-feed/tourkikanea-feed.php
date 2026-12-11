@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Tourkika Nea Feed
- * Description: Every 6 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, as long as the story is important, plus a context paragraph, with an LLM. No translation. Stories from state agencies are published when the summary passes a faithfulness check; other sources wait as drafts for one tap on a Telegram button.
- * Version: 0.5.0
+ * Description: Every 3 hours reads Turkish news feeds, keeps the stories that concern Greece, and writes a Greek summary, as long as the story is important, plus a context paragraph, with an LLM. No translation. Stories from state agencies are published when the summary passes a faithfulness check; other sources wait as drafts for one tap on a Telegram button.
+ * Version: 0.5.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -35,7 +35,7 @@ const SOURCES = array(
 	array( 'TRT Haber', 'https://www.trthaber.com/gundem_articles.rss', true ),
 	array( 'TRT Haber', 'https://www.trthaber.com/dunya_articles.rss', true ),
 	// The listing page /Basin-ve-Yayin/Aciklamalar answers 404 to a first visit (the site sets a cookie first); the home page lists
-	// the three newest announcements. shortcut: more than three in 6 hours are missed, upgrade by fetching the home page, then the listing.
+	// the three newest announcements. shortcut: more than three in 3 hours are missed, upgrade by fetching the home page, then the listing.
 	array( 'Τουρκικό υπουργείο Άμυνας', 'https://www.msb.gov.tr/', true, '#^/Basin-ve-Yayin/Aciklamalar/[0-9a-f]{16,}$#' ),
 	array( 'Σαμπάχ', 'https://www.sabah.com.tr/rss/gundem.xml', false ),
 	array( 'Γενί Σαφάκ', 'https://www.yenisafak.com/rss?xml=gundem', false ),
@@ -421,7 +421,7 @@ function scan() {
 	$seen   = (array) get_option( 'tn_feed_seen', array() );
 	$items  = array();
 	$primed = (array) get_option( 'tn_feed_primed', array() );
-	// WordPress caches a feed for 12 hours, longer than the 6 between runs: half the runs would see old copies.
+	// WordPress caches a feed for 12 hours, longer than the 3 between runs: half the runs would see old copies.
 	$fresh = function () {
 		return HOUR_IN_SECONDS;
 	};
@@ -711,8 +711,11 @@ function process_one() {
 }
 
 /** Telegram message with the decision buttons. The links sit only in buttons: Telegram fetches links found in message text to build a preview, and that fetch would act as a tap. */
-/** $why: why the check failed, '' if it passed. */
+/** $why: why the check failed, '' if it passed. Stories of importance 1 are not sent: the owner reads only 2 and 3. */
 function notify( $post_id, array $data, $source, $importance, $published, $why ) {
+	if ( $importance < 2 ) {
+		return;
+	}
 	$state   = $published ? 'ΔΗΜΟΣΙΕΥΤΗΚΕ' : ( '' === $why ? 'ΠΡΟΧΕΙΡΟ' : 'ΠΡΟΧΕΙΡΟ, ο έλεγχος απέτυχε: ' . $why );
 	$buttons = array( array( 'text' => $published ? 'Απόσυρση' : 'Απόρριψη', 'url' => decide_url( $post_id, 'reject' ) ) );
 	if ( ! $published ) {
@@ -734,7 +737,7 @@ function lock() {
 }
 
 /**
- * Runs every 6 hours: the scan and the cheap filter only. Each story is then written in its own
+ * Runs every 3 hours: the scan and the cheap filter only. Each story is then written in its own
  * request (work()), so a host that cuts a long request costs one story, not the whole run.
  */
 function tick() {
@@ -805,16 +808,16 @@ function decide() {
 add_filter(
 	'cron_schedules',
 	function ( $schedules ) {
-		$schedules['tn_feed_6h'] = array( 'interval' => 6 * HOUR_IN_SECONDS, 'display' => 'Every 6 hours (TN Feed)' );
+		$schedules['tn_feed_3h'] = array( 'interval' => 3 * HOUR_IN_SECONDS, 'display' => 'Every 3 hours (TN Feed)' );
 		return $schedules;
 	}
 );
 add_action(
 	'init',
 	function () {
-		if ( 'tn_feed_6h' !== wp_get_schedule( 'tn_feed_tick' ) ) {
-			wp_clear_scheduled_hook( 'tn_feed_tick' ); // Also moves an install of 0.1.0 off its 15-minute schedule.
-			wp_schedule_event( time() + 60, 'tn_feed_6h', 'tn_feed_tick' );
+		if ( 'tn_feed_3h' !== wp_get_schedule( 'tn_feed_tick' ) ) {
+			wp_clear_scheduled_hook( 'tn_feed_tick' ); // Also moves older installs off their 15-minute or 6-hour schedule.
+			wp_schedule_event( time() + 60, 'tn_feed_3h', 'tn_feed_tick' );
 		}
 	}
 );

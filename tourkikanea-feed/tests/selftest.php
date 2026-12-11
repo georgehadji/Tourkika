@@ -123,5 +123,9 @@ $eq = TNFeed\enqueue( array( array( 'link' => 'old' ), array( 'link' => 'o1', 'o
 ok( 'enqueue: Greece first in arrival order, others after, flagged', array( 'old', 'g', 'o1', 'o2' ) === array_column( $eq, 'link' ) && ! empty( $eq[3]['other'] ) && empty( $eq[1]['other'] ) );
 ok( 'enqueue: past the limit the newest others go first', array( 'g1', 'g2', 'o1' ) === array_column( TNFeed\enqueue( array( array( 'link' => 'o1', 'other' => true ) ), array( array( 'link' => 'g1' ), array( 'link' => 'g2' ) ), array( array( 'link' => 'o2' ) ), 3 ), 'link' ) );
 ok( 'categories: unique names, the Turkish ones included', count( TNFeed\CATEGORIES ) === count( array_unique( TNFeed\CATEGORIES ) ) && in_array( 'ΤΟΥΡΚΙΚΗ ΟΙΚΟΝΟΜΙΑ', TNFeed\CATEGORIES, true ) );
+// Importance 1 must return before decide_url(), whose WordPress calls are not stubbed here.
+TNFeed\notify( 1, array( 'title' => 't', 'summary' => 's' ), 'X', 1, false, '' );
+ok( 'notify: importance 1 sends nothing', true );
+
 echo $fails ? "$fails FAILED\n" : "ALL PASS\n";
 exit( $fails ? 1 : 0 );
