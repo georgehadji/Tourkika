@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.31.2
+Version:     1.32.0
 Text Domain: tourkikanea
 */
 
@@ -193,6 +193,11 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-lead-main .tn-meta { margin-top: 10px; }
 .tn-lead-main .tn-thumb { margin-top: 16px; }
 .tn-lead-side .tn-section-title { margin-bottom: 6px; }
+/* the lead's original Turkish headline: what the site does, shown on the first screen */
+.tn-press { margin: 14px 0 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--accent); }
+.tn-press p { margin: 0; font: italic 400 16px/1.45 var(--system); color: var(--ink-2); }
+.tn-press a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.tn-press footer { margin-top: 6px; font: 600 13px var(--sans); color: var(--muted); }
 /* wire: publish time beside each headline (front-page lead column and sidebar) */
 .tn-wire { list-style: none; margin: 0; padding: 0; }
 .tn-wire li { display: grid; grid-template-columns: 50px minmax(0, 1fr); column-gap: 12px; padding: 10px 0; }
@@ -618,6 +623,12 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 	.tn-search { flex: none; }
 	.tn-search input[type="search"] { width: 170px; font-size: 14px; }
 	.tn-lead { grid-template-columns: minmax(0, 5fr) minmax(0, 2fr); }
+	/* lead: headline, original and excerpt beside a smaller picture, all above the fold */
+	.tn-lead-main:has(> .tn-thumb) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: repeat(5, auto) 1fr; column-gap: var(--gap); align-content: start; }
+	.tn-lead-main > :not(.tn-thumb) { grid-column: 1; }
+	.tn-lead-main > .tn-thumb { grid-column: 2; grid-row: 1 / -1; margin-top: 0; aspect-ratio: 4 / 3; }
+	.tn-lead-main h2 { font-size: clamp(30px, 2.6vw, 38px); line-height: 1.15; }
+	.tn-lead-main .tn-excerpt { font-size: 17px; margin-top: 14px; }
 	.tn-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 	/* videos: the large one beside a single column of the rest */
 	.tn-videos-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }

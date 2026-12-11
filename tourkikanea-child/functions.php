@@ -532,7 +532,7 @@ function tn_thumb( $post_id = null, $size = 'medium_large', $link = true, $eager
 	if ( $eager ) {
 		$attrs['loading']       = 'eager';
 		$attrs['fetchpriority'] = 'high';
-		$attrs['sizes']         = '(min-width: 1025px) 760px, (min-width: 761px) 60vw, 100vw';
+		$attrs['sizes']         = '(min-width: 1025px) 480px, (min-width: 761px) 60vw, 100vw';
 	} else {
 		$attrs['loading'] = 'lazy'; // WordPress then adds sizes="auto", so phones fetch the small file.
 	}

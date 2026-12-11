@@ -20,6 +20,14 @@ $tn_top = tn_query( array( 'posts_per_page' => 7 ) );
 					<h2><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2>
 					<?php tn_meta( 'time' ); ?>
 					<?php tn_thumb( null, 'large', true, true ); ?>
+					<?php $tn_orig = get_post_meta( get_the_ID(), 'tn_original_title', true ); ?>
+					<?php if ( $tn_orig ) : ?>
+						<?php $tn_src = tn_source_link(); ?>
+						<blockquote class="tn-press"<?php echo $tn_src ? ' cite="' . esc_url( $tn_src ) . '"' : ''; ?>>
+							<p lang="<?php echo esc_attr( tn_title_lang( $tn_orig ) ); ?>"><?php echo $tn_src ? '<a href="' . esc_url( $tn_src ) . '" rel="nofollow noopener">' . esc_html( $tn_orig ) . '</a>' : esc_html( $tn_orig ); ?></p>
+							<footer>Ο τίτλος στο πρωτότυπο</footer>
+						</blockquote>
+					<?php endif; ?>
 					<?php $tn_ex = tn_excerpt( 40 ); ?>
 					<?php if ( $tn_ex ) : ?>
 						<p class="tn-excerpt"><?php echo esc_html( $tn_ex ); ?></p>
