@@ -17,7 +17,8 @@ get_header();
 					<h1><?php the_title(); ?></h1>
 					<?php $tn_orig = get_post_meta( get_the_ID(), 'tn_original_title', true ); ?>
 					<?php if ( $tn_orig ) : ?>
-						<p class="tn-orig" lang="<?php echo esc_attr( tn_title_lang( $tn_orig ) ); ?>"><?php echo esc_html( $tn_orig ); ?></p>
+						<?php $tn_src = tn_source_link(); // the original headline leads to the original article, so a reader can check the translation ?>
+						<p class="tn-orig" lang="<?php echo esc_attr( tn_title_lang( $tn_orig ) ); ?>"><?php echo $tn_src ? '<a href="' . esc_url( $tn_src ) . '" rel="nofollow noopener">' . esc_html( $tn_orig ) . '</a>' : esc_html( $tn_orig ); ?></p>
 					<?php endif; ?>
 					<div class="tn-meta-row">
 						<?php if ( 'live' === $tn_live ) : ?>
@@ -80,7 +81,7 @@ get_header();
 			echo tn_ad( 'after' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in tn_ad()
 			$tn_cat = tn_primary_cat();
 			$tn_ids = tn_related_ids( get_the_ID() ); // the same three the in-article «Διαβάστε επίσης» leaves out
-			if ( $tn_cat && $tn_ids ) :
+			if ( $tn_cat && count( $tn_ids ) >= 2 ) :
 				$tn_rel = tn_query( array( 'post__in' => $tn_ids, 'orderby' => 'post__in', 'posts_per_page' => 3 ) );
 				if ( $tn_rel->have_posts() ) :
 					?>

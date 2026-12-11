@@ -29,5 +29,12 @@ $tn_count = (int) get_comments_number();
 		<p class="no-comments">Τα σχόλια έχουν κλείσει.</p>
 	<?php endif; ?>
 
-	<?php comment_form(); ?>
+	<?php if ( $tn_count || ! comments_open() ) : ?>
+		<?php comment_form(); ?>
+	<?php else : // no comments yet: the form waits behind one button instead of filling a phone screen (a link to #respond opens it) ?>
+		<details class="tn-comment-toggle">
+			<summary>Γράψτε σχόλιο</summary>
+			<?php comment_form( array( 'title_reply' => '', 'title_reply_before' => '', 'title_reply_after' => '' ) ); ?>
+		</details>
+	<?php endif; ?>
 </section>

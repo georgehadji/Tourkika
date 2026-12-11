@@ -588,6 +588,12 @@ function tn_list_item( $cat = true ) {
 	echo '</li>';
 }
 
+/** The original article's address: the link in the closing «Πηγή: …» line the feed writes, or ''. */
+function tn_source_link( $post_id = null ) {
+	$html = (string) get_post_field( 'post_content', $post_id ?: get_the_ID() );
+	return preg_match( '#Πηγή[^:<]{0,20}:\s*<a\s+href="(https?://[^"]+)"#u', $html, $m ) ? $m[1] : '';
+}
+
 /** Language of an original headline: Turkish letters say tr, common English words say en, otherwise tr. */
 function tn_title_lang( $s ) {
 	if ( preg_match( '/[çğıöşüÇĞİÖŞÜ]/u', $s ) ) {
@@ -1166,9 +1172,9 @@ function tn_after_paragraph( $html, $insert, $n = 3 ) {
 			$depth = max( 0, $depth + ( '/' === $tag[1][0] ? -1 : 1 ) );
 		}
 	}
-	// Never right before a heading: it would cut a section (such as «Τι σημαίνει για την Ελλάδα») from the story above it.
+	// Never right before a heading: step back into the story above it (such as before «Τι σημαίνει για την Ελλάδα»), or leave the article alone.
 	if ( null !== $at && preg_match( '#^\s*<h[1-6]\b#i', substr( $html, $at ) ) ) {
-		return tn_after_paragraph( $html, $insert, $n + 1 );
+		return $n > 2 ? tn_after_paragraph( $html, $insert, $n - 1 ) : $html;
 	}
 	// Needs at least two more paragraphs below the ad, so it never sits at the very end.
 	return null !== $at && $seen >= $n + 2 ? substr( $html, 0, $at ) . $insert . substr( $html, $at ) : $html;
@@ -1420,7 +1426,7 @@ function tn_related_ids( $post_id ) {
 	static $cache = array();
 	if ( ! isset( $cache[ $post_id ] ) ) {
 		$cat               = tn_primary_cat( $post_id );
-		$cache[ $post_id ] = $cat ? get_posts( array( 'cat' => $cat->term_id, 'posts_per_page' => 3, 'post__not_in' => array( $post_id ), 'fields' => 'ids', 'no_found_rows' => true ) ) : array();
+		$cache[ $post_id ] = $cat ? get_posts( array( 'cat' => $cat->term_id, 'posts_per_page' => 3, 'post__not_in' => array( $post_id ), 'date_query' => array( array( 'after' => '90 days ago' ) ), 'fields' => 'ids', 'no_found_rows' => true ) ) : array(); // old stories under a fresh one make the site look stale
 	}
 	return $cache[ $post_id ];
 }

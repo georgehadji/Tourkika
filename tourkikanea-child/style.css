@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.24.0
+Version:     1.25.0
 Text Domain: tourkikanea
 */
 
@@ -354,7 +354,13 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-live-badge { font: 700 13px var(--sans); color: var(--accent); }
 .tn-live .tn-content :is(h2, h3, h4) { padding-top: 16px; border-top: 1px solid var(--line); }
 /* most read: the rank in red beside each headline */
-.tn-popular { counter-reset: tn-rank; }
+.tn-popular { counter-reset: tn-rank; margin-top: 12px; }
+/* On phones the article ends with the latest stories only: the most-read list repeats them. */
+@media (max-width: 1024.98px) { .tn-box--popular { display: none; } }
+.tn-orig a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.tn-comment-toggle summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: var(--radius); font: 600 15px var(--sans); cursor: pointer; list-style: none; }
+.tn-comment-toggle summary::-webkit-details-marker { display: none; }
+.tn-comment-toggle[open] summary { margin-bottom: 16px; }
 .tn-popular li { counter-increment: tn-rank; display: grid; grid-template-columns: 30px minmax(0, 1fr); }
 .tn-popular li::before { content: counter(tn-rank); grid-row: span 2; font: 700 22px/1.1 var(--serif); color: var(--accent); }
 .tn-popular li > * { grid-column: 2; }
@@ -460,15 +466,6 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 	:is(.tn-card, .tn-lead-main, .tn-river article):has(.tn-thumb:hover) :is(h2, h3) a { color: var(--accent); }
 	.tn-share a:hover { background: var(--ink); color: var(--on-ink); }
 	.tn-share .tn-share-native:hover { background: var(--accent); color: var(--paper); }
-}
-/* previous/next carry arrows that lean toward where they lead */
-.tn-postnav .prev small::before { content: "←"; margin-right: .3em; }
-.tn-postnav .next small::after { content: "→"; margin-left: .3em; }
-.tn-postnav small::before, .tn-postnav small::after { display: inline-block; }
-@media (prefers-reduced-motion: no-preference) and (hover: hover) {
-	.tn-postnav small::before, .tn-postnav small::after { transition: translate .25s var(--tn-ease); }
-	.tn-postnav .prev a:hover small::before { translate: -4px 0; }
-	.tn-postnav .next a:hover small::after { translate: 4px 0; }
 }
 /* reading progress: a red line under the sticky bar fills as the article is read (scroll-driven, no script) */
 @supports (animation-timeline: view()) {

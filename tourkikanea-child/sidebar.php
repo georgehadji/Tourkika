@@ -17,7 +17,7 @@
 	$tn_pop = tn_popular_query( 5, is_singular() ? array( get_the_ID() ) : array() );
 	if ( $tn_pop ) :
 		?>
-		<section class="tn-box">
+		<section class="tn-box tn-box--popular">
 			<h2 class="tn-section-title">Δημοφιλή της εβδομάδας</h2>
 			<ol class="tn-list tn-popular">
 				<?php
