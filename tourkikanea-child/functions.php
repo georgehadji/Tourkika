@@ -561,10 +561,13 @@ function tn_excerpt( $words = 26, $post_id = null ) {
 	return wp_trim_words( wp_strip_all_tags( get_the_excerpt( $post_id ) ), $words, '…' );
 }
 
-/** «3 λεπτά ανάγνωση»: the post's words at 200 a minute, at least one minute. */
+/** «3 λεπτά ανάγνωση»: the post's words at 200 a minute, at least one minute; '' under 40 words (a video or gallery post). */
 function tn_read_time( $post_id = null ) {
 	$words = preg_split( '/\s+/u', wp_strip_all_tags( (string) get_post_field( 'post_content', $post_id ?: get_the_ID() ) ), -1, PREG_SPLIT_NO_EMPTY );
-	$m     = max( 1, (int) round( count( $words ) / 200 ) );
+	if ( count( $words ) < 40 ) {
+		return '';
+	}
+	$m = max( 1, (int) round( count( $words ) / 200 ) );
 	return $m . ( 1 === $m ? ' λεπτό' : ' λεπτά' ) . ' ανάγνωση';
 }
 

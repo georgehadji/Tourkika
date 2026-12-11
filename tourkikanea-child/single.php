@@ -35,8 +35,9 @@ get_header();
 							?>
 							<span class="tn-meta">Ενημερώθηκε <time datetime="<?php echo esc_attr( $tn_mod->format( 'c' ) ); ?>" data-rel><?php echo esc_html( tn_greek_date( $tn_mod, 'time' ) ); ?></time></span>
 						<?php endif; ?>
-						<?php if ( ! $tn_live ) : ?>
-							<span class="tn-meta"><?php echo esc_html( tn_read_time() ); ?></span>
+						<?php $tn_read = $tn_live ? '' : tn_read_time(); ?>
+						<?php if ( $tn_read ) : ?>
+							<span class="tn-meta"><?php echo esc_html( $tn_read ); ?></span>
 						<?php endif; ?>
 					</div>
 				</header>

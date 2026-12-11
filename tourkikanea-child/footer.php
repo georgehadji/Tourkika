@@ -179,13 +179,14 @@
 })();
 // Stories new since the reader's last visit get «Νέο», counted in the top bar. The browser keeps the time; nothing leaves it.
 (function () {
-	var prev;
+	// A visit ends after 30 minutes without a page view, in any tab; until then reloads and new tabs keep the same marks.
+	var now = Date.now(), last, prev;
 	try {
-		prev = sessionStorage.getItem('tn-prev'); // one visit = one browser session, so reloads keep the marks
-		if (prev === null) { prev = localStorage.getItem('tn-last') || '0'; sessionStorage.setItem('tn-prev', prev); }
-		localStorage.setItem('tn-last', String(Date.now()));
+		last = +localStorage.getItem('tn-last') || 0;
+		prev = +localStorage.getItem('tn-prev') || 0;
+		if (now - last > 30 * 60000) { prev = last; localStorage.setItem('tn-prev', String(prev)); }
+		localStorage.setItem('tn-last', String(now));
 	} catch (e) { return; }
-	prev = +prev;
 	if (!prev) return; // first visit: everything is new, so nothing is marked
 	var seen = {};
 	document.querySelectorAll('main time[datetime]').forEach(function (t) {
@@ -211,7 +212,7 @@
 	box.setAttribute('aria-live', 'polite');
 	form.appendChild(box);
 	input.setAttribute('autocomplete', 'off');
-	var hide = function () { box.hidden = true; };
+	var hide = function () { seq++; box.hidden = true; }; // also drops a reply still on its way
 	var decode = function (s) { var d = document.createElement('textarea'); d.innerHTML = s; return d.value; }; // titles arrive as HTML (&#8211;)
 	var item = function (href, text, cls) {
 		var li = document.createElement('li'), a = document.createElement('a');
@@ -231,8 +232,8 @@
 		if (q.length < 3) return hide();
 		timer = setTimeout(function () {
 			fetch(api + (api.indexOf('?') < 0 ? '?' : '&') + 'subtype=post&per_page=6&_fields=title,url&search=' + encodeURIComponent(q))
-				.then(function (r) { return r.ok ? r.json() : []; })
-				.then(function (list) { if (my === seq) render(list, q); })
+				.then(function (r) { return r.ok ? r.json() : null; })
+				.then(function (list) { if (my === seq) Array.isArray(list) ? render(list, q) : hide(); }) // an error is not "no articles"
 				.catch(function () {});
 		}, 250);
 	});
@@ -244,7 +245,8 @@
 		else if (e.key === 'ArrowDown') { e.preventDefault(); links[Math.min(i + 1, links.length - 1)].focus(); }
 		else if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (i ? links[i - 1] : input).focus(); }
 	});
-	form.addEventListener('focusout', function (e) { if (!form.contains(e.relatedTarget)) hide(); });
+	// Safari and iPhones do not focus a link on click, so wait for the click to land before closing.
+	form.addEventListener('focusout', function () { setTimeout(function () { if (!form.contains(document.activeElement)) hide(); }, 200); });
 	document.addEventListener('click', function (e) { if (!form.contains(e.target)) hide(); });
 })();
 // Selecting a sentence in an article offers to share it as a quote with the link.
@@ -256,7 +258,7 @@
 	btn.className = 'tn-quote-share';
 	btn.textContent = 'Κοινοποίηση αποσπάσματος';
 	btn.hidden = true;
-	document.body.appendChild(btn);
+	body.after(btn); // next in the tab order after the text; no ancestor is positioned, so top/left are page coordinates
 	btn.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the selection while clicking
 	document.addEventListener('selectionchange', function () {
 		clearTimeout(timer);
@@ -308,13 +310,17 @@
 			rm.addEventListener('click', function () {
 				store(load().filter(function (x) { return x.url !== s.url; }));
 				sync(); fill();
-				if (!list.children.length) dlg.close();
+				if (!list.children.length) { dlg.close(); (save || document.querySelector('.tn-theme')).focus(); } // the list button is hidden now
 			});
 			li.append(a, rm); list.appendChild(li);
 		});
 	};
 	open.addEventListener('click', function () { fill(); dlg.showModal(); });
-	dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); }); // a click on the backdrop closes it
+	// A click on the backdrop closes it; the dialog's own padding is the dialog too, so test the position.
+	dlg.addEventListener('click', function (e) {
+		var r = dlg.getBoundingClientRect();
+		if (e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dlg.close();
+	});
 	sync();
 })();
 </script>
