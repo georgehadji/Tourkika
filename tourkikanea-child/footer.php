@@ -7,27 +7,32 @@
 			<div class="tn-logo"><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><img src="<?php echo esc_url( get_stylesheet_directory_uri() . '/images/logo-dark.png' ); ?>" width="327" height="40" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" loading="lazy"></a></div>
 			<p><?php bloginfo( 'description' ); ?></p>
 			<?php tn_follow_block(); ?>
+		</div>
+		<nav class="tn-footer-nav" aria-labelledby="tn-footer-sections">
+			<h2 id="tn-footer-sections">Ενότητες</h2>
 			<?php
-			wp_nav_menu( array(
+			// One list: the footer menu from Appearance → Menus when there is one, else the front page's sections in its order.
+			$tn_footer_menu = wp_nav_menu( array(
 				'theme_location' => 'tn-footer',
 				'container'      => false,
-				'menu_class'     => 'tn-list',
+				'menu_class'     => 'tn-footer-cats',
 				'depth'          => 1,
 				'fallback_cb'    => false,
+				'echo'           => false,
 			) );
+			if ( $tn_footer_menu ) {
+				echo $tn_footer_menu; // phpcs:ignore WordPress.Security.EscapeOutput -- built by wp_nav_menu
+			} else {
+				echo '<ul class="tn-footer-cats">';
+				foreach ( TN_HOME_SECTIONS as $tn_cat ) {
+					$tn_term = get_category( $tn_cat );
+					if ( $tn_term && ! is_wp_error( $tn_term ) ) {
+						printf( '<li><a href="%s">%s</a></li>', esc_url( get_category_link( $tn_term ) ), esc_html( $tn_term->name ) );
+					}
+				}
+				printf( '<li><a href="%s">ΒΙΝΤΕΟ</a></li></ul>', esc_url( tn_videos_url() ) );
+			}
 			?>
-		</div>
-		<nav aria-label="Ενότητες">
-			<ul class="tn-footer-cats">
-				<?php
-				wp_list_categories( array(
-					'include'    => TN_HOME_SECTIONS, // the front page's sections, in its order
-					'orderby'    => 'include',
-					'title_li'   => '',
-					'hide_empty' => true,
-				) );
-				?>
-			</ul>
 		</nav>
 	</div>
 	<div class="tn-footer-bottom">

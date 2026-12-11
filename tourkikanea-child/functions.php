@@ -630,6 +630,14 @@ function tn_is_recent( $date_gmt, $days = 30, $now = null ) {
 }
 
 /** Primary menu: our location, else the parent's main-menu location, else top categories. */
+// A category item in any menu carries its category's description, and a plugin prints it beside the name.
+add_filter( 'wp_nav_menu_objects', function ( $items ) {
+	foreach ( $items as $item ) {
+		$item->description = '';
+	}
+	return $items;
+} );
+
 function tn_primary_menu() {
 	// «Βίντεο» closes the menu whatever its source; it has no page or category for Appearance → Menus to offer.
 	$videos = sprintf( '<li class="menu-item%s"><a href="%s">ΒΙΝΤΕΟ</a></li>', tn_is_videos() ? ' current-menu-item' : '', esc_url( tn_videos_url() ) ); // capitals, as the sections are typed in the menu
@@ -637,21 +645,12 @@ function tn_primary_menu() {
 	$locs = get_nav_menu_locations();
 	foreach ( array( 'tn-primary', 'primary', 'menu-1', 'main-menu', 'main', 'header' ) as $loc ) {
 		if ( ! empty( $locs[ $loc ] ) && wp_get_nav_menu_object( $locs[ $loc ] ) ) {
-			// a category item carries its category's description; a plugin printed it under the name
-			$no_desc = function ( $items ) {
-				foreach ( $items as $item ) {
-					$item->description = '';
-				}
-				return $items;
-			};
 			// a top-level section link gets its dropdown of newest stories
 			$drop = function ( $html, $item, $depth ) {
 				return 0 === $depth && 'category' === $item->object ? $html . tn_drop_html( (int) $item->object_id, $item->url ) : $html;
 			};
-			add_filter( 'wp_nav_menu_objects', $no_desc );
 			add_filter( 'walker_nav_menu_start_el', $drop, 20, 3 );
 			wp_nav_menu( $args + array( 'menu' => $locs[ $loc ] ) );
-			remove_filter( 'wp_nav_menu_objects', $no_desc );
 			remove_filter( 'walker_nav_menu_start_el', $drop, 20 );
 			return;
 		}
