@@ -29,6 +29,7 @@ add_action( 'after_setup_theme', function () {
 	remove_action( 'wp_head', 'dnews_enqueue_fonts' );                        // inline font-family that would override this theme's fonts
 	remove_action( 'customize_register', 'dnews_sticky_customizer_settings' ); // parent-header sticky option + a tracking-code box that strips <script>
 	remove_action( 'wp_head', 'dnews_output_tracking_code_in_header' );
+	remove_action( 'wp_head', 'dnews_custom_colors' );                       // ~3 KB <style> for the parent's Reactheme/Elementor markup and options, none used here
 	remove_filter( 'get_the_excerpt', 'dnews_change_excerpt' );               // cut every excerpt at its last "["
 	remove_action( 'admin_enqueue_scripts', 'dnews_custom_cmb2_scripts' );    // media library on every admin screen
 
@@ -164,23 +165,6 @@ add_action( 'wp_enqueue_scripts', function () {
 		wp_dequeue_style( 'wp-block-library' );
 	}
 }, 100 );
-// The parent theme attaches ~3 KB of inline CSS for its old Reactheme/Elementor markup (dark-mode overrides) to some style handle;
-// no template here outputs that markup, so drop any inline CSS that targets it, whatever handle carries it.
-add_action( 'wp_print_styles', function () {
-	$styles = wp_styles();
-	foreach ( array_keys( $styles->registered ) as $handle ) {
-		$after = $styles->get_data( $handle, 'after' );
-		if ( ! is_array( $after ) ) {
-			continue;
-		}
-		$keep = array_values( array_filter( $after, function ( $css ) {
-			return false === strpos( (string) $css, 'reactheme' );
-		} ) );
-		if ( count( $keep ) !== count( $after ) ) {
-			$styles->add_data( $handle, 'after', $keep );
-		}
-	}
-}, 1 );
 // WordPress enqueues block and global styles a second time from wp_footer (priority 1, then moved into <head>): drop them there too.
 add_action( 'wp_footer', function () {
 	if ( ! is_singular() || is_front_page() ) {
