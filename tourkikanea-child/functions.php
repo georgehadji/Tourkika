@@ -594,6 +594,17 @@ function tn_source_link( $post_id = null ) {
 	return preg_match( '#Πηγή[^:<]{0,20}:\s*<a\s+href="(https?://[^"]+)"#u', $html, $m ) ? $m[1] : '';
 }
 
+/** «Τελευταία ενημέρωση 16:41» for the top bar: when the newest story went up (with its date if not today), or ''. */
+function tn_last_update() {
+	$ids = get_posts( array( 'numberposts' => 1, 'fields' => 'ids', 'no_found_rows' => true ) );
+	$dt  = $ids ? get_post_datetime( $ids[0] ) : null;
+	if ( ! $dt ) {
+		return '';
+	}
+	$when = $dt->format( 'Y-m-d' ) === current_datetime()->format( 'Y-m-d' ) ? $dt->format( 'H:i' ) : tn_greek_date( $dt, 'short' ) . ', ' . $dt->format( 'H:i' );
+	return sprintf( '<span class="tn-updated">Τελευταία ενημέρωση <time datetime="%s">%s</time></span>', esc_attr( $dt->format( 'c' ) ), esc_html( $when ) );
+}
+
 /** Language of an original headline: Turkish letters say tr, common English words say en, otherwise tr. */
 function tn_title_lang( $s ) {
 	if ( preg_match( '/[çğıöşüÇĞİÖŞÜ]/u', $s ) ) {

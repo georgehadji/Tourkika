@@ -7,7 +7,7 @@
 Theme Name:  TourkikaNea Child
 Template:    dnews
 Description: Clean news redesign for tourkikanea.gr. Child of DNews; replaces the parent's front end templates and styles.
-Version:     1.26.0
+Version:     1.27.0
 Text Domain: tourkikanea
 */
 
@@ -110,6 +110,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-topbar .tn-wrap { display: flex; justify-content: space-between; align-items: center; min-height: 36px; gap: 12px; }
 .tn-topbar .tn-date { display: none; }
 .tn-topbar a { padding: 8px 0; }
+.tn-updated { margin-left: 16px; }
 .tn-topbar-end { display: flex; align-items: center; gap: 16px; margin-left: auto; }
 .tn-theme { min-height: 36px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .tn-theme[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
@@ -353,7 +354,7 @@ h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.2; margin: 0; font-we
 .tn-footer .tn-follow { margin: 20px 0 0; }
 .tn-footer .tn-follow p { color: var(--footer-head); }
 .tn-footer .tn-follow a { border-color: var(--footer-line); }
-.tn-footer .tn-follow .tn-follow-google a { background: var(--footer-head); color: var(--footer-bg); border-color: var(--footer-head); }
+.tn-footer .tn-follow .tn-follow-google a { background: none; color: inherit; border-color: var(--footer-line); } /* outlined like its neighbours: the footer's loudest thing should not be a button */
 /* live coverage: a red label in the meta row; each timed update opens under a rule */
 .tn-live-badge { font: 700 13px var(--sans); color: var(--accent); }
 .tn-live .tn-content :is(h2, h3, h4) { padding-top: 16px; border-top: 1px solid var(--line); }

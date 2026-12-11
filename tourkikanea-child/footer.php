@@ -21,10 +21,8 @@
 			<ul class="tn-footer-cats">
 				<?php
 				wp_list_categories( array(
-					'orderby'    => 'count',
-					'order'      => 'DESC',
-					'number'     => 12,
-					'exclude'    => TN_GENERIC_CATS,
+					'include'    => TN_HOME_SECTIONS, // the front page's sections, in its order
+					'orderby'    => 'include',
 					'title_li'   => '',
 					'hide_empty' => true,
 				) );
@@ -42,6 +40,7 @@
 				'Δεοντολογία'        => tn_page_url( 'deontologia' ),
 				'Πολιτική απορρήτου' => get_privacy_policy_url(),
 				'Όροι χρήσης'        => tn_page_url( 'oroi-xrisis' ),
+				'RSS'                => get_feed_link(),
 			) );
 			if ( $tn_legal || tn_ads_client() ) :
 				?>
@@ -86,7 +85,7 @@
 	});
 	var root = document.documentElement, theme = document.querySelector('.tn-theme');
 	if (theme) {
-		var sync = function () { theme.setAttribute('aria-pressed', root.dataset.theme === 'dark' ? 'true' : 'false'); };
+		var sync = function () { theme.textContent = root.dataset.theme === 'dark' ? 'Φωτεινό θέμα' : 'Σκούρο θέμα'; }; // names what a press will do
 		theme.hidden = false;
 		sync();
 		theme.addEventListener('click', function () {

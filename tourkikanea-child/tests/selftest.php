@@ -69,6 +69,19 @@ $GLOBALS['content'] = '<p>x</p><p>Πηγή και φωτογραφία: <a href=
 ok( 'source link: from the closing line', 'https://www.sabah.com.tr/a/b' === tn_source_link() );
 $GLOBALS['content'] = '<p>x</p>';
 ok( 'source link: none', '' === tn_source_link() );
+// Top bar «Τελευταία ενημέρωση»: time only today, date and time on an older day, nothing with no stories.
+function get_posts() { return $GLOBALS['posts']; }
+function get_post_datetime() { return $GLOBALS['dt']; }
+function current_datetime() { return new DateTimeImmutable( '2026-12-11 18:00', new DateTimeZone( 'Europe/Athens' ) ); }
+if ( ! function_exists( 'esc_attr' ) ) { function esc_attr( $s ) { return $s; } }
+if ( ! function_exists( 'esc_html' ) ) { function esc_html( $s ) { return $s; } }
+$GLOBALS['posts'] = array( 5 );
+$GLOBALS['dt']    = new DateTimeImmutable( '2026-12-11 16:41', new DateTimeZone( 'Europe/Athens' ) );
+ok( 'updated: today shows the time', false !== strpos( tn_last_update(), '>16:41<' ) );
+$GLOBALS['dt'] = new DateTimeImmutable( '2026-12-10 09:05', new DateTimeZone( 'Europe/Athens' ) );
+ok( 'updated: older day shows the date', false !== strpos( tn_last_update(), ', 09:05<' ) && false === strpos( tn_last_update(), '>09:05<' ) );
+$GLOBALS['posts'] = array();
+ok( 'updated: no stories, nothing', '' === tn_last_update() );
 ok( 'lang: turkish letters', 'tr' === tn_title_lang( 'MSB: F35-F16 için olumlu yanıt alındı' ) );
 ok( 'lang: english', 'en' === tn_title_lang( 'Major shareholder sanctioned over Hezbollah ties' ) );
 ok( 'lang: plain ascii turkish', 'tr' === tn_title_lang( 'Erdogan Atina ziyareti' ) );

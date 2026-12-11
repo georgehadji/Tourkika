@@ -19,13 +19,13 @@
 <header class="tn-header">
 	<div class="tn-topbar">
 		<div class="tn-wrap">
-			<span class="tn-date"><?php echo esc_html( tn_greek_date( current_datetime(), 'weekday' ) ); ?></span>
+			<span class="tn-date"><?php echo esc_html( tn_greek_date( current_datetime(), 'weekday' ) ); ?><?php echo tn_last_update(); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside ?></span>
 			<span class="tn-topbar-end">
 				<a href="<?php echo esc_url( get_category_link( 366 ) ); ?>">Όλη η επικαιρότητα</a>
 				<?php if ( tn_page_url( 'contact' ) ) : ?>
 					<a href="<?php echo esc_url( tn_page_url( 'contact' ) ); ?>">Επικοινωνία</a>
 				<?php endif; ?>
-				<button class="tn-theme" type="button" aria-pressed="false" hidden>Σκούρο θέμα</button>
+				<button class="tn-theme" type="button" hidden>Σκούρο θέμα</button>
 			</span>
 		</div>
 	</div>
